@@ -90,3 +90,9 @@ bash ~/dotfiles/linux/omarchy/backup.sh --seal-plaintext
 能读取该盘的人也能读取私库中的凭证。其他场景可用 `--seal` 加密备份，用 GPG 在
 本机输入密码。两个选项均不覆盖既有私库备份。恢复时仍然运行
 `bash dotfiles/setup.sh --platform omarchy`。
+
+## Zsh 和 Neovim
+
+- 同一 Omarchy 入口使用签名 kit 里的 Zsh、Powerlevel10k 和三个 Zsh 补全/交互包，不需要 AUR、Zplug 或启动时联网。已安装的包不降级。复用 Omarchy 自带的 fzf 和 zoxide；`z 关键词` 直接按 Tab 可补全历史目录，原生的「空格 + Tab」选择仍可用。
+- 新用户生成一个短的 `~/.zshrc`，加载用户目录中的 Omarchy 配置；不替换已有的 `~/.zshrc`、Powerlevel10k 配置或历史文件。默认 Foot 终端没有自定义 shell 时设置为 Zsh。系统账户登录 Shell 是另一项设置，若 SSH 或其他终端也要默认 Zsh，由账号本人用 `chsh -s /usr/bin/zsh` 认证。
+- Neovim 继续使用 Omarchy 的 LazyVim、默认主题、锁文件和已有插件。只加载旧工作流的用户层映射，不运行旧的全量插件或工具链安装脚本。

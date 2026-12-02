@@ -189,7 +189,18 @@ def main():
             if dest.exists() and not dest.is_symlink() and dest.read_bytes() != content:
                 fail(f"Different local overlay exists; preserved for manual review: {dest.relative_to(cfg)}")
             plan[dest] = (content, 0o755 if "hooks" in path.parts else 0o644)
+    foot = cfg / "foot/foot.ini"
+    if foot.is_file() and not foot.is_symlink():
+        foot_text = read_regular(foot).decode()
+        if re.search(r"^\[main\][ \t]*$", foot_text, re.M):
+            if not re.search(r"^[ \t]*shell[ \t]*=", foot_text, re.M):
+                foot_text = re.sub(r"^(\[main\][ \t]*)$", r"\1\nshell=/usr/bin/zsh", foot_text, count=1, flags=re.M)
+                config_edits[foot] = (foot_text.encode(), 0o644)
     plan.update(config_edits)
+    zshrc = Path.home() / ".zshrc"
+    if not zshrc.exists() and not zshrc.is_symlink():
+        # Do not replace a pre-existing config (including an old dotfiles link).
+        plan[zshrc] = (b'[[ ! -r "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/omarchy.zsh" ]] || source "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/omarchy.zsh"\n', 0o600)
     fcitx = cfg / "fcitx5/config"
     raw = read_regular(fcitx).decode() if fcitx.exists() else ""
     plan[fcitx] = (merge_hotkeys(raw).encode(), 0o644)
@@ -203,7 +214,8 @@ def main():
             continue
         if not args.dry_run:
             if dest.exists():
-                atomic_write(backup / dest.relative_to(cfg), dest.read_bytes(), 0o600)
+                relative = dest.relative_to(cfg) if dest.is_relative_to(cfg) else Path("home") / dest.name
+                atomic_write(backup / relative, dest.read_bytes(), 0o600)
             atomic_write(dest, content, mode)
         changed += 1
     print(f"Omarchy: {changed} {'planned' if args.dry_run else 'changed'} user files. Desktop not restarted.")

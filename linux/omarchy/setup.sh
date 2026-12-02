@@ -135,7 +135,7 @@ fi
 [[ -z $profile || -z $snapshot ]] || die "Choose --clash-profile or --clash-state, not both."
 
 shopt -s nullglob
-packages=() keyring= has_clash=0 has_geoip=0 has_core=0
+packages=() keyring= has_clash=0 has_geoip=0 has_core=0 has_zsh=0
 if [[ -n $bundle ]]; then
   bundle="$(cd -- "$bundle" && pwd -P)" || die 'Bundle directory not found.'
   extras="$bundle/EXTRAS.sha256"
@@ -177,6 +177,7 @@ if [[ -n $bundle ]]; then
       clash-verge-rev) has_clash=1;;
       clash-geoip) has_geoip=1;;
       mihomo) has_core=1;;
+      zsh) has_zsh=1;;
     esac
     if read -r _ installed < <(pacman -Q "$name" 2>/dev/null); then
       [[ $(vercmp "$candidate" "$installed") -gt 0 ]] || continue
@@ -188,6 +189,10 @@ if [[ -n $bundle ]]; then
   log "Bundle checksums verified; ${#packages[@]} missing packages. Pacman enforces signatures at installation."
 elif ! pacman -Q clash-verge-rev mihomo clash-geoip >/dev/null 2>&1; then
   die 'Clash packages missing; rerun with --bundle DIR (no AUR/download fallback).'
+fi
+
+if ! pacman -Q zsh >/dev/null 2>&1 && (( ! has_zsh )); then
+  die 'Zsh is not installed and the selected kit predates shell recovery. Use the updated signed Omarchy kit.'
 fi
 
 if ((!dry && ${#packages[@]})); then

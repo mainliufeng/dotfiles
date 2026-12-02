@@ -9,13 +9,14 @@ profile=$(realpath -- "$2")
 pacman -Q clash-verge-rev mihomo clash-geoip >/dev/null || { echo 'Require installed Clash packages to keep this a user-only test.' >&2; exit 1; }
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-export XDG_CONFIG_HOME=$scratch/cfg XDG_DATA_HOME=$scratch/data XDG_STATE_HOME=$scratch/state
-for path in hypr/hyprland.lua omarchy/shell.json fcitx5/config; do
+export HOME=$scratch/home XDG_CONFIG_HOME=$scratch/cfg XDG_DATA_HOME=$scratch/data XDG_STATE_HOME=$scratch/state
+mkdir -p "$HOME"
+for path in hypr/hyprland.lua omarchy/shell.json fcitx5/config foot/foot.ini; do
   install -Dm644 "/usr/share/omarchy/config/$path" "$XDG_CONFIG_HOME/$path"
 done
 args=(--platform omarchy --bundle "$kit" --clash-profile "$profile")
 ./setup.sh "${args[@]}" --dry-run
-[[ ! -e "$XDG_DATA_HOME" && ! -e "$XDG_STATE_HOME" ]]
+[[ ! -e "$XDG_DATA_HOME" && ! -e "$XDG_STATE_HOME" && ! -e "$HOME/.zshrc" ]]
 ./setup.sh "${args[@]}"
 python3 - <<'PY'
 from pathlib import Path
@@ -26,6 +27,10 @@ assert len(list((c/'omarchy/plugins').glob('*/manifest.json'))) == 14
 imports = (c/'omarchy/plugins/liufeng.nav-menu/Menu.qml').read_text()
 assert (c/'omarchy/plugins').as_uri() in imports and '@OMARCHY_PLUGIN_URL@' not in imports
 assert 'Control+space' in (c/'fcitx5/config').read_text()
+assert 'shell=/usr/bin/zsh' in (c/'foot/foot.ini').read_text()
+assert 'zsh/omarchy.zsh' in (Path.home()/'.zshrc').read_text()
+assert (c/'zsh/zoxide-history.zsh').is_file()
+assert (c/'nvim/lua/plugins/liufeng-workflow.lua').is_file()
 assert (c/'hypr/hyprland.lua').read_text().count('require("hypr.v5")') == 1
 conf=json.loads((d/'profiles.yaml').read_text())
 prof=next(x for x in conf['items'] if x['uid']==conf['current'])

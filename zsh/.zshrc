@@ -197,3 +197,10 @@ export PATH="$HOME/.grok/bin:$PATH"
 fpath=(~/.grok/completions/zsh $fpath)
 autoload -Uz compinit && compinit -C
 # <<< grok installer <<<
+
+# Keep the Omarchy selection out of other platforms.
+if [[ -d /usr/share/omarchy ]]; then
+  _omarchy_zoxide_rc="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/zoxide-history.zsh"
+  [[ ! -r "$_omarchy_zoxide_rc" ]] || source "$_omarchy_zoxide_rc"
+  unset _omarchy_zoxide_rc
+fi
