@@ -95,4 +95,6 @@ bash ~/dotfiles/linux/omarchy/backup.sh --seal-plaintext
 
 - 同一 Omarchy 入口使用签名 kit 里的 Zsh、Powerlevel10k 和三个 Zsh 补全/交互包，不需要 AUR、Zplug 或启动时联网。已安装的包不降级。复用 Omarchy 自带的 fzf 和 zoxide；`z 关键词` 直接按 Tab 可补全历史目录，原生的「空格 + Tab」选择仍可用。
 - 新用户生成一个短的 `~/.zshrc`，加载用户目录中的 Omarchy 配置；不替换已有的 `~/.zshrc`、Powerlevel10k 配置或历史文件。默认 Foot 终端没有自定义 shell 时设置为 Zsh。系统账户登录 Shell 是另一项设置，若 SSH 或其他终端也要默认 Zsh，由账号本人用 `chsh -s /usr/bin/zsh` 认证。
-- Neovim 继续使用 Omarchy 的 LazyVim、默认主题、锁文件和已有插件。只加载旧工作流的用户层映射，不运行旧的全量插件或工具链安装脚本。
+- Neovim 继续使用 Omarchy 的 LazyVim 和现有主题。追加旧补全、命令搜索、LSP、Git、Harpoon、编号终端及调试键，不运行旧的全量安装脚本。首次启动 Neovim 时，Lazy 需要联网安装新增的固定版本插件；离线安装入口只写配置，并不预装这些插件。
+- `Space e` 打开 Harpoon（文件树仍可用 `Ctrl+E`、`F3` 或 `Space E`）。有 LSP 工作区符号支持时，普通模式的 `Ctrl+S` 搜工作区符号；其他模式保留原有行为，保存也可使用 `:w`。补全中 `Ctrl+J/K` 上下选择，签名帮助仍可用普通模式的 `gK`。
+- Go 调试使用 Delve（`dlv`）。新机器若没装，在 Clash 联网后用 `sudo pacman -S --needed delve` 安装；脚本不会为调试器阻断离线配置恢复。

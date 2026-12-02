@@ -31,6 +31,8 @@ assert 'shell=/usr/bin/zsh' in (c/'foot/foot.ini').read_text()
 assert 'zsh/omarchy.zsh' in (Path.home()/'.zshrc').read_text()
 assert (c/'zsh/zoxide-history.zsh').is_file()
 assert (c/'nvim/lua/plugins/liufeng-workflow.lua').is_file()
+assert (c/'nvim/lua/plugins/liufeng-legacy-keys.lua').is_file()
+assert all((c/'nvim/lua/liufeng'/name).is_file() for name in ('git-keys.lua', 'go-debug.lua', 'dap-ui.lua'))
 look = (c/'hypr/looknfeel.lua').read_text()
 assert look.count('chatgpt-skip-window-animation') == 1
 assert 'match = { class = "^chatgpt$" }' in look
