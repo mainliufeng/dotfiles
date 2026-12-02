@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "liufeng.nav-launcher",
+  "name": "Vim app grid",
+  "version": "1.0.0",
+  "author": "Local customization",
+  "description": "Native Omarchy app grid with menu-local Vim navigation",
+  "kinds": [
+    "menu"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "menu": "Launcher.qml"
+  }
+}

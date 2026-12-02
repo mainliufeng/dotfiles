@@ -1,0 +1,4 @@
+BarWidget 1.0 BarWidget.qml
+Panel 1.0 Panel.qml
+VimPanelKeys 1.0 VimPanelKeys.qml
+WallClock 1.0 WallClock.qml

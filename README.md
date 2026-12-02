@@ -24,3 +24,7 @@ Useful variants:
 Common modules live at the repo root. Linux-only modules live under `linux/`; macOS-only setup lives under `macos/`.
 
 The macOS `obsidian` module installs the pinned Front Matter Title plugin and its Knowledge-vault preset so English filenames can be displayed as Chinese frontmatter titles.
+
+### Omarchy 4.5
+
+Use the dedicated [offline-first recovery entry point](linux/omarchy/README.md) rather than the generic Linux module list.

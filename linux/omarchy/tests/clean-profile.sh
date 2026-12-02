@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Integration test on the already-installed Omarchy baseline. No sudo/desktop/traffic.
+set -euo pipefail
+umask 077
+[[ $# == 2 ]] || { echo "usage: $0 KIT PRIVATE_PROFILE" >&2; exit 2; }
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.."
+kit=$(realpath -- "$1")
+profile=$(realpath -- "$2")
+pacman -Q clash-verge-rev mihomo clash-geoip >/dev/null || { echo 'Require installed Clash packages to keep this a user-only test.' >&2; exit 1; }
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+export XDG_CONFIG_HOME=$scratch/cfg XDG_DATA_HOME=$scratch/data XDG_STATE_HOME=$scratch/state
+for path in hypr/hyprland.lua omarchy/shell.json fcitx5/config; do
+  install -Dm644 "/usr/share/omarchy/config/$path" "$XDG_CONFIG_HOME/$path"
+done
+args=(--platform omarchy --bundle "$kit" --clash-profile "$profile")
+./setup.sh "${args[@]}" --dry-run
+[[ ! -e "$XDG_DATA_HOME" && ! -e "$XDG_STATE_HOME" ]]
+./setup.sh "${args[@]}"
+python3 - <<'PY'
+from pathlib import Path
+import json, os
+c=Path(os.environ['XDG_CONFIG_HOME'])
+d=Path(os.environ['XDG_DATA_HOME'])/'io.github.clash-verge-rev.clash-verge-rev'
+assert len(list((c/'omarchy/plugins').glob('*/manifest.json'))) == 14
+imports = (c/'omarchy/plugins/liufeng.nav-menu/Menu.qml').read_text()
+assert (c/'omarchy/plugins').as_uri() in imports and '@OMARCHY_PLUGIN_URL@' not in imports
+assert 'Control+space' in (c/'fcitx5/config').read_text()
+assert (c/'hypr/hyprland.lua').read_text().count('require("hypr.v5")') == 1
+conf=json.loads((d/'profiles.yaml').read_text())
+prof=next(x for x in conf['items'] if x['uid']==conf['current'])
+assert (d/'profiles'/prof['file']).stat().st_mode & 0o077 == 0
+assert all((d/n).stat().st_size for n in ('Country.mmdb','geoip.dat','geosite.dat'))
+PY
+./setup.sh "${args[@]}" | grep -F '0 changed user files'

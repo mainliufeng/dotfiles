@@ -8,15 +8,21 @@ COMMON_ONLY=0
 PLATFORM_ONLY=0
 DRY_RUN=0
 KEEP_GOING=0
+OMARCHY_ARGS=()
 
 usage() {
   cat <<'EOF'
 Usage: ./setup.sh [options]
 
 Options:
+  --bundle DIR           Omarchy offline bundle root
+  --clash-profile FILE   Stage a local private Clash profile (Omarchy)
+  --clash-state DIR      Restore a complete private Clash profile snapshot (Omarchy)
+  --proxy-url URL        Use an already running local Clash proxy (Omarchy)
+  --install-cua          Install CUA packages from synced repositories (Omarchy)
   --common-only          Set up only common modules
   --platform-only        Set up only platform modules
-  --platform linux|macos Override platform detection
+  --platform linux|macos|omarchy Override platform detection
   --dry-run              Print actions without running them
   --keep-going           Continue after a module fails
   -h, --help             Show this help
@@ -35,6 +41,15 @@ detect_platform() {
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --bundle|--clash-profile|--clash-state|--proxy-url)
+      [[ $# -gt 1 && -n "$2" && "$2" != --* ]] || { echo "Missing value for $1" >&2; exit 2; }
+      OMARCHY_ARGS+=("$1" "$2")
+      shift 2
+      ;;
+    --install-cua)
+      OMARCHY_ARGS+=("$1")
+      shift
+      ;;
     --common-only)
       COMMON_ONLY=1
       shift
@@ -74,6 +89,15 @@ fi
 
 if [[ -z "$PLATFORM" ]]; then
   PLATFORM="$(detect_platform)"
+fi
+
+if [[ "$PLATFORM" == omarchy ]]; then
+  [[ "$COMMON_ONLY" != 1 ]] || { echo "Omarchy deliberately does not run the common module list" >&2; exit 2; }
+  [[ "$DRY_RUN" != 1 ]] || OMARCHY_ARGS+=(--dry-run)
+  exec bash "$ROOT_DIR/linux/omarchy/setup.sh" "${OMARCHY_ARGS[@]}"
+elif (( ${#OMARCHY_ARGS[@]} )); then
+  echo "Omarchy-specific options require --platform omarchy" >&2
+  exit 2
 fi
 
 case "$PLATFORM" in
