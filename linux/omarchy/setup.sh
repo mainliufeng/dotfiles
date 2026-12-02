@@ -44,31 +44,43 @@ fi
 if [[ -z $profile && -z $snapshot && -f $private/clash/config.yaml && ! -L $private/clash/config.yaml ]]; then
   profile="$private/clash/config.yaml"
 fi
-encrypted_private="$neighbor/dotfiles-private.git.bundle.gpg"
-if [[ -z $profile && -z $snapshot && ( -e $encrypted_private || -L $encrypted_private ) ]]; then
-  [[ -f $encrypted_private && ! -L $encrypted_private ]] || die 'Invalid encrypted private backup.'
-  if ((dry)); then
-    log 'Found encrypted private backup; dry run does not ask for its passphrase.'
-  else
+plain_private="$neighbor/dotfiles-private.git.bundle"
+encrypted_private="$plain_private.gpg"
+load_bundle_profile() {
+  local input=$1
+  git init --quiet --bare "$profile_tmp/private.git"
+  git -c protocol.allow=never -c protocol.file.allow=always --git-dir="$profile_tmp/private.git" \
+    fetch --quiet --no-tags --no-recurse-submodules -- "$input" refs/heads/main ||
+    die 'Local backup does not contain the expected private main branch.'
+  profile="$profile_tmp/clash.yaml"
+  git --git-dir="$profile_tmp/private.git" show FETCH_HEAD:clash/config.yaml > "$profile" ||
+    die 'Clash config is missing from the local private backup.'
+  rm -rf -- "$profile_tmp/private.git"
+}
+if [[ -z $profile && -z $snapshot ]]; then
+  if [[ -e $plain_private || -L $plain_private ]]; then
+    [[ -s $plain_private && -f $plain_private && ! -L $plain_private ]] || die 'Invalid local private Git bundle.'
     profile_tmp=$(mktemp -d /dev/shm/omarchy-private.XXXXXXXX)
-    log 'Unlock the encrypted private backup locally to restore only Clash config.'
-    gpg --output "$profile_tmp/private.bundle" --decrypt -- "$encrypted_private" ||
-      die 'Could not unlock the private backup.'
-    git init --quiet --bare "$profile_tmp/private.git"
-    git --git-dir="$profile_tmp/private.git" fetch --quiet --no-tags --no-recurse-submodules \
-      "$profile_tmp/private.bundle" refs/heads/main ||
-      die 'Encrypted backup does not contain the expected private main branch.'
-    profile="$profile_tmp/clash.yaml"
-    git --git-dir="$profile_tmp/private.git" show FETCH_HEAD:clash/config.yaml > "$profile" ||
-      die 'Clash config is missing from the encrypted private backup.'
-    rm -rf -- "$profile_tmp/private.git" "$profile_tmp/private.bundle"
-  fi
-fi
-if [[ -z $profile && -z $snapshot && ! -e $encrypted_private && -f $neighbor/RECOVERY.txt ]]; then
-  if ((dry)); then
-    log 'Dated backup has no encrypted private bundle; this preflight checks public files only.'
-  else
-    die 'Dated backup is missing its encrypted private Git bundle. Seal the backup on the source machine first.'
+    log 'Using the adjacent private Git bundle without a password.'
+    load_bundle_profile "$plain_private"
+  elif [[ -e $encrypted_private || -L $encrypted_private ]]; then
+    [[ -f $encrypted_private && ! -L $encrypted_private ]] || die 'Invalid encrypted private backup.'
+    if ((dry)); then
+      log 'Found encrypted private backup; dry run does not ask for its passphrase.'
+    else
+      profile_tmp=$(mktemp -d /dev/shm/omarchy-private.XXXXXXXX)
+      log 'Unlock the encrypted private backup locally to restore only Clash config.'
+      gpg --output "$profile_tmp/private.bundle" --decrypt -- "$encrypted_private" ||
+        die 'Could not unlock the private backup.'
+      load_bundle_profile "$profile_tmp/private.bundle"
+      rm -f -- "$profile_tmp/private.bundle"
+    fi
+  elif [[ -f $neighbor/RECOVERY.txt ]]; then
+    if ((dry)); then
+      log 'Dated backup has no private Git bundle; this preflight checks public files only.'
+    else
+      die 'Dated backup is missing its private Git bundle. Complete the backup on the source machine first.'
+    fi
   fi
 fi
 app_home="${XDG_DATA_HOME:-$HOME/.local/share}/io.github.clash-verge-rev.clash-verge-rev"
@@ -96,6 +108,8 @@ if [[ -z $bundle ]]; then
     archive_tmp=$(mktemp -d)
     log 'Using the adjacent offline kit archive.'
     bundle=$(python3 "$here/unpack-kit.py" "$local_archive" "$archive_tmp")
+  elif [[ -f $neighbor/RECOVERY.txt || -e $plain_private || -e $encrypted_private ]]; then
+    die 'Dated backup has no local Omarchy kit; no Git remote was contacted.'
   elif [[ -e $private/.git ]] && git -C "$private" remote get-url origin >/dev/null 2>&1; then
     archive_tmp=$(mktemp -d)
     log 'Fetching the pinned kit branch from the adjacent private repo origin.'

@@ -46,6 +46,17 @@ for mode in sibling usb; do
     export GNUPGHOME=$dir/gnupg
     git -C "$dir/remote" bundle create "$dir/test.bundle" main
     gpg --quiet --batch --pinentry-mode loopback --passphrase test-fixture       --symmetric --output "$at/dotfiles-private.git.bundle.gpg" "$dir/test.bundle"
+    cp -- "$dir/test.bundle" "$at/dotfiles-private.git.bundle"
+    mkdir "$dir/deny-gpg"
+    printf '#!/bin/bash\nprintf "%s\\n" gpg-should-not-run >&2\nexit 99\n' > "$dir/deny-gpg/gpg"
+    chmod 700 "$dir/deny-gpg/gpg"
+    out=$(PATH="$dir/deny-gpg:$PATH" GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 \
+          bash "$at/dotfiles/setup.sh" --platform omarchy --dry-run </dev/null)
+    [[ $out == *'Using the adjacent private Git bundle without a password.'* &&
+       $out == *'Using the adjacent offline kit.'* && $out == *'Local Clash profile selected'* &&
+       $out != *'Fetching the pinned kit branch'* ]]
+    rm -- "$at/dotfiles-private.git.bundle"
+    printf 'PASS: plaintext USB source without password or remote Git\n'
     real_gpg=$(command -v gpg)
     printf '#!/bin/bash\nexec %q --batch --pinentry-mode loopback --passphrase test-fixture "$@"\n' "$real_gpg" > "$dir/bin/gpg"
     chmod +x "$dir/bin/gpg"

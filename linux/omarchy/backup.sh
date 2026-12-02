@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the dated public backup, then seal all private Git refs locally.
+# Build the dated public backup, then back up all private Git refs locally.
 set -euo pipefail
 umask 077
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
@@ -8,12 +8,12 @@ private="$neighbor/dotfiles-private"
 dest=${2:-/run/media/$USER/MYDISK/2026-12-02-omarchy-dotfiles}
 kit=${3:-$HOME/Backups/omarchy-kit}
 kit_ref=omarchy-kit-4.5.0
-stage= scratch= cipher=
+stage= scratch= pending=
 die() { printf 'Omarchy backup: %s\n' "$*" >&2; exit 1; }
 cleanup() {
   [[ -z $stage ]] || rm -rf -- "$stage"
   [[ -z $scratch ]] || rm -rf -- "$scratch"
-  [[ -z $cipher ]] || rm -f -- "$cipher"
+  [[ -z $pending ]] || rm -f -- "$pending"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -79,8 +79,8 @@ case "${1:-}" in
 From this dated directory, the recovery entry is:
   bash dotfiles/setup.sh --platform omarchy
 Add --dry-run for a preflight without installing. The private backup is ready
-only when dotfiles-private.git.bundle.gpg is present. Keep its passphrase off
-this drive. The public worktree is a portable entry, not a Git clone.
+when dotfiles-private.git.bundle (no password) or .bundle.gpg is present.
+The public worktree is a portable entry, not a Git clone.
 Public Git refs and object history are in dotfiles.git.bundle. Cached public
 LFS payloads, if any, are in dotfiles-lfs/objects and can be copied into a
 restored repository's .git/lfs/objects. DOTFILES-LFS-MISSING lists any gaps.
@@ -94,14 +94,17 @@ RECOVERY
     stage=
     sync -f -- "$dest"
     printf 'Public backup and signed local kit ready: %s\n' "$dest"
-    printf 'Set the private backup passphrase locally with the --seal command.\n'
+    printf 'Finish the private backup with --seal or the explicit --seal-plaintext option.\n'
     ;;
-  --seal)
-    (($# <= 2)) || die 'Usage: backup.sh --seal [DATE_DIRECTORY]'
+  --seal|--seal-plaintext)
+    # Only local objects and bundles are valid sources for this operation.
+    export GIT_ALLOW_PROTOCOL=file GIT_NO_LAZY_FETCH=1 GIT_TERMINAL_PROMPT=0
+    (($# <= 2)) || die 'Usage: backup.sh --seal or --seal-plaintext [DATE_DIRECTORY]'
     [[ -d $dest && ! -L $dest && -f $dest/SHA256SUMS ]] || die 'The prepared dated backup is missing.'
     dest=$(realpath -- "$dest")
-    [[ ! -e $dest/dotfiles-private.git.bundle.gpg && ! -L $dest/dotfiles-private.git.bundle.gpg ]] ||
-      die 'An encrypted private backup already exists; it was not overwritten.'
+    for name in dotfiles-private.git.bundle dotfiles-private.git.bundle.gpg; do
+      [[ ! -e $dest/$name && ! -L $dest/$name ]] || die 'An existing private backup was not overwritten.'
+    done
     (cd -- "$dest" && sha256sum --check --strict --status SHA256SUMS) || die 'Public dated backup failed its checksum.'
     [[ $(git -C "$private" rev-parse --is-shallow-repository) == false ]] || die 'A full adjacent private Git clone is required.'
     kit_rev=$(git -C "$private" rev-parse --verify "refs/remotes/origin/$kit_ref^{commit}") ||
@@ -115,25 +118,42 @@ RECOVERY
     else
       git -C "$scratch/source.git" update-ref "refs/heads/$kit_ref" "$kit_rev"
     fi
-    cipher=$(mktemp "$dest/.private-cipher.XXXXXXXX")
-    if tty -s; then GPG_TTY=$(tty); export GPG_TTY; fi
-    printf 'Set the backup passphrase in the local GPG prompt. Verification may prompt again.\n'
-    git -C "$scratch/source.git" bundle create --quiet - --all |
-      gpg --no-symkey-cache --yes --symmetric --cipher-algo AES256 --output "$cipher" ||
-      die 'Private encryption did not complete.'
-    gpg --no-symkey-cache --output "$scratch/verify.bundle" --decrypt -- "$cipher" ||
-      die 'Private round-trip decryption did not complete.'
-    git -C "$scratch/source.git" bundle verify "$scratch/verify.bundle" >/dev/null 2>&1 ||
-      die 'The decrypted private Git bundle did not verify.'
-    git clone --mirror --quiet -- "$scratch/verify.bundle" "$scratch/check.git" 2>/dev/null &&
+    if [[ $1 == --seal-plaintext ]]; then
+      [[ $(git -C "$private" lfs ls-files --all --long | wc -l) == 0 ]] ||
+        die 'This private repo has LFS payloads; a Git bundle alone would omit them.'
+      git -C "$scratch/source.git" bundle create --quiet "$scratch/verify.bundle" --all ||
+        die 'Could not create private bundle.'
+      pending=$(mktemp "$dest/.private-bundle.XXXXXXXX")
+      cp -- "$scratch/verify.bundle" "$pending"
+      cmp -s -- "$scratch/verify.bundle" "$pending" || die 'Private bundle disk readback failed.'
+      verify=$pending
+      output=dotfiles-private.git.bundle
+    else
+      pending=$(mktemp "$dest/.private-cipher.XXXXXXXX")
+      if tty -s; then GPG_TTY=$(tty); export GPG_TTY; fi
+      printf 'Set the backup passphrase in the local GPG prompt. Verification may prompt again.\n'
+      git -C "$scratch/source.git" bundle create --quiet - --all |
+        gpg --no-symkey-cache --yes --symmetric --cipher-algo AES256 --output "$pending" ||
+        die 'Private encryption did not complete.'
+      gpg --no-symkey-cache --output "$scratch/verify.bundle" --decrypt -- "$pending" ||
+        die 'Private round-trip decryption did not complete.'
+      verify=$scratch/verify.bundle
+      output=dotfiles-private.git.bundle.gpg
+    fi
+    git -C "$scratch/source.git" bundle verify "$verify" >/dev/null 2>&1 ||
+      die 'Private Git bundle did not verify.'
+    git clone --mirror --quiet -- "$verify" "$scratch/check.git" 2>/dev/null &&
       git -C "$scratch/check.git" fsck --full --no-reflogs >/dev/null 2>&1 &&
       git -C "$scratch/check.git" cat-file -e refs/heads/main:clash/config.yaml &&
       [[ $(git -C "$scratch/check.git" rev-parse "refs/heads/$kit_ref") == "$kit_rev" ]] ||
       die 'The private bundle could not restore the expected history and refs.'
-    publish "$cipher" "$dest/dotfiles-private.git.bundle.gpg"
-    cipher=
+    cmp -s <(git -C "$scratch/source.git" for-each-ref --format='%(objectname) %(refname)') \
+           <(git -C "$scratch/check.git" for-each-ref --format='%(objectname) %(refname)') ||
+      die 'Private bundle refs differ from the source refs.'
+    publish "$pending" "$dest/$output"
+    pending=
     sync -f -- "$dest"
-    printf 'Encrypted private Git backup round-trip verified: %s/dotfiles-private.git.bundle.gpg\n' "$dest"
+    printf 'Private Git backup round-trip verified: %s/%s\n' "$dest" "$output"
     ;;
-  *) die 'Usage: backup.sh --prepare [DATE_DIRECTORY [KIT_DIRECTORY]] or backup.sh --seal [DATE_DIRECTORY]' ;;
+  *) die 'Usage: backup.sh --prepare [DATE_DIRECTORY [KIT_DIRECTORY]] or --seal|--seal-plaintext [DATE_DIRECTORY]' ;;
 esac

@@ -17,10 +17,10 @@ bash /path/to/dotfiles/setup.sh --platform omarchy
   使用已授权的 SSH 或 Git HTTPS 凭证，恢复脚本不调用 gh。
 - **从移动盘恢复**：直接在日期目录内运行上面的命令，`dotfiles/` 旁边放
   `omarchy-kit/`（或同名归档和校验清单）与
-  `dotfiles-private.git.bundle.gpg`。脚本从加密 bundle 的 `main` 取 Clash
-  配置，密码只在 GPG 窗口输入；脚本清理本地临时明文。已有普通
-  `dotfiles-private/clash/config.yaml` 也可读取；不要把它明文放在移动盘。
-  检测到本地 kit 就不会尝试连接任何 Git 远端。用 `bash` 运行兼容 noexec 挂载。
+  `dotfiles-private.git.bundle`。脚本直接从本地 bundle 的 `main` 取 Clash 配置，
+  不需要解密或输入密码。相邻的 `dotfiles-private/clash/config.yaml` 也可读取。
+  兼容以前的 `.git.bundle.gpg` 加密备份。本地私库或 kit 不会上传。日期备份缺少
+  本地 kit 时会停止，不会回退到 Git 远端。用 `bash` 运行兼容 noexec 挂载。
 - 自定义来源可传 `--bundle /path/to/omarchy-kit --clash-profile /path/to/profile.yaml`。
   先加 `--dry-run` 可检查；加密备份的 dry run 不会要求输入密码。
 
@@ -54,7 +54,7 @@ CUA 使用已同步仓库的 `cua-driver-bin` 和 `cua-hyprland-plugin`，如果
   keyring 包 SHA-256 及其签名，在临时信任库上装包，不关闭系统签名校验。
 - `clash-data/`：`Country.mmdb`、`geoip.dat`、`geosite.dat`。
   下载耗时的 Geo 数据和公钥用根目录 `EXTRAS.sha256` 校验。
-- 私有 profile 单独保存，包含节点凭证，不提交公开仓库，不在 exFAT 明文存储；
+- 私有 profile 单独保存，包含节点凭证，不提交公开仓库，不放在公开或共享盘上；
   不把 Clash 日志、缓存、账号状态一起打包。支持可选的 `--clash-state DIR`
   作为已有 Clash 快照输入，仍只写入全新应用目录。优先用单文件 `--clash-profile`。
 
@@ -78,14 +78,15 @@ CUA 使用已同步仓库的 `cua-driver-bin` 和 `cua-hyprland-plugin`，如果
 ## 创建日期备份（重装前）
 
 准备好两个相邻的完整 Git 仓库，并先在私库本地缓存已核验的
-`origin/omarchy-kit-4.5.0`。先备份公库和签名 kit，再在本机用 GPG 加密整个
-私库 Git bundle。密码只输在本机 GPG 提示里，不要通过聊天发送或和盘放一起。
+`origin/omarchy-kit-4.5.0`。先创建公库和签名 kit 的日期目录。对于本机明确选择
+无密码的 MYDISK，使用：
 
 ```bash
 bash ~/dotfiles/linux/omarchy/backup.sh --prepare
-bash ~/dotfiles/linux/omarchy/backup.sh --seal
+bash ~/dotfiles/linux/omarchy/backup.sh --seal-plaintext
 ```
 
-`--prepare` 不覆盖已有目录，`--seal` 不覆盖已有密文。私库明文只在内存临时目录
-往返验证，移动盘仅保存验证成功的密文。恢复时仍然运行
+`--seal-plaintext` 将完整私库 Git 历史以未加密 bundle 写入指定移动盘。
+能读取该盘的人也能读取私库中的凭证。其他场景可用 `--seal` 加密备份，用 GPG 在
+本机输入密码。两个选项均不覆盖既有私库备份。恢复时仍然运行
 `bash dotfiles/setup.sh --platform omarchy`。
