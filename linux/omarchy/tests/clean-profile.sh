@@ -11,7 +11,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 export HOME=$scratch/home XDG_CONFIG_HOME=$scratch/cfg XDG_DATA_HOME=$scratch/data XDG_STATE_HOME=$scratch/state
 mkdir -p "$HOME"
-for path in hypr/hyprland.lua omarchy/shell.json fcitx5/config foot/foot.ini; do
+for path in hypr/hyprland.lua hypr/looknfeel.lua omarchy/shell.json fcitx5/config foot/foot.ini; do
   install -Dm644 "/usr/share/omarchy/config/$path" "$XDG_CONFIG_HOME/$path"
 done
 args=(--platform omarchy --bundle "$kit" --clash-profile "$profile")
@@ -31,6 +31,10 @@ assert 'shell=/usr/bin/zsh' in (c/'foot/foot.ini').read_text()
 assert 'zsh/omarchy.zsh' in (Path.home()/'.zshrc').read_text()
 assert (c/'zsh/zoxide-history.zsh').is_file()
 assert (c/'nvim/lua/plugins/liufeng-workflow.lua').is_file()
+look = (c/'hypr/looknfeel.lua').read_text()
+assert look.count('chatgpt-skip-window-animation') == 1
+assert 'match = { class = "^chatgpt$" }' in look
+
 assert (c/'hypr/hyprland.lua').read_text().count('require("hypr.v5")') == 1
 conf=json.loads((d/'profiles.yaml').read_text())
 prof=next(x for x in conf['items'] if x['uid']==conf['current'])

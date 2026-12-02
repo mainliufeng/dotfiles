@@ -25,6 +25,14 @@ o.rebind("SUPER + R", "V5: Apps (Vim navigation)", vim_grid)
 o.rebind("SUPER + ALT + SPACE", "Apps (Vim navigation)", vim_grid)
 -- END dotfiles Omarchy V5
 '''
+CHATGPT_RULE = """
+-- Maximize ChatGPT immediately when focusing it in the Master stack.
+hl.window_rule({
+  name = "chatgpt-skip-window-animation",
+  match = { class = "^chatgpt$" },
+  no_anim = true,
+})
+"""
 REPLACEMENTS = ("menu", "clock", "elsewhen", "weather", "agents", "bluetooth", "network", "audio", "monitor", "power")
 EXTENSIONS = ("clipboard", "emojis", "image-picker")
 ASSETS = ("Country.mmdb", "geoip.dat", "geosite.dat")
@@ -196,6 +204,11 @@ def main():
             if not re.search(r"^[ \t]*shell[ \t]*=", foot_text, re.M):
                 foot_text = re.sub(r"^(\[main\][ \t]*)$", r"\1\nshell=/usr/bin/zsh", foot_text, count=1, flags=re.M)
                 config_edits[foot] = (foot_text.encode(), 0o644)
+    looknfeel = cfg / "hypr/looknfeel.lua"
+    if looknfeel.is_file() and not looknfeel.is_symlink():
+        current = read_regular(looknfeel).decode()
+        if "chatgpt-skip-window-animation" not in current:
+            config_edits[looknfeel] = ((current.rstrip() + "\n" + CHATGPT_RULE).encode(), 0o644)
     plan.update(config_edits)
     zshrc = Path.home() / ".zshrc"
     if not zshrc.exists() and not zshrc.is_symlink():
