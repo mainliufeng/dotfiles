@@ -8,6 +8,8 @@ local function fill_personal_keys()
     end
   end
 
+  -- Preserve the old text search without shadowing LazyVim's longer Git keys.
+  vim.keymap.set("n", "<Space>g", LazyVim.pick("live_grep"), { desc = "Grep project text" })
   set("n", "<C-f>", function()
     Snacks.picker.files({ hidden = true, ignored = true })
   end, "Find all files", "Scroll Forward")
