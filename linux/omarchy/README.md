@@ -4,16 +4,25 @@
 LazyVim、zoxide、终端和主题仍然由 Omarchy 管理。不要在此系统上运行旧的全量 Linux
 模块清单。不同 Omarchy 版本先在隔离用户配置中核验，不要绕过版本门槛。
 
-新装机器：完成 Omarchy 安装和首次登录，**不要先打开 Clash Verge**。先把 dotfiles
-和离线 kit 拷到本地（或者从已挂载的备份直接运行脚本），再以桌面用户执行：
+新装机器：完成 Omarchy 安装和首次登录，**不要先打开 Clash Verge**。两种来源用同一个入口：
 
 ```bash
-cd ~/dotfiles
-./setup.sh --platform omarchy --bundle /path/to/omarchy-kit \
-  --clash-profile ~/dotfiles-private/clash/config.yaml --dry-run
-./setup.sh --platform omarchy --bundle /path/to/omarchy-kit \
-  --clash-profile ~/dotfiles-private/clash/config.yaml
+bash /path/to/dotfiles/setup.sh --platform omarchy
 ```
+
+- **从 GitHub 克隆**：将 `dotfiles` 与 `dotfiles-private` 克隆到同一个目录；私库
+  `main` 提供 `clash/config.yaml`，安装包来自同一个 private origin 的独立分支
+  `omarchy-kit-4.5.0`，只读取该分支的 `omarchy-kit.tar.gz`、`SHA256SUMS`，
+  不切换任何仓库分支。GitHub 克隆路径本身需要能连上 GitHub 并访问私库。
+  使用已授权的 SSH 或 Git HTTPS 凭证，恢复脚本不调用 gh。
+- **从移动盘恢复**：直接在日期目录内运行上面的命令，`dotfiles/` 旁边放
+  `omarchy-kit/`（或同名归档和校验清单）与
+  `dotfiles-private.git.bundle.gpg`。脚本从加密 bundle 的 `main` 取 Clash
+  配置，密码只在 GPG 窗口输入；脚本清理本地临时明文。已有普通
+  `dotfiles-private/clash/config.yaml` 也可读取；不要把它明文放在移动盘。
+  检测到本地 kit 就不会尝试连接任何 Git 远端。用 `bash` 运行兼容 noexec 挂载。
+- 自定义来源可传 `--bundle /path/to/omarchy-kit --clash-profile /path/to/profile.yaml`。
+  先加 `--dry-run` 可检查；加密备份的 dry run 不会要求输入密码。
 
 安装使用本地 `pacman -U`，不是复制孤立的二进制。仅安装缺失的包，不下载、
 不升级系统，也不调整用户现有的包。依赖不足/版本不合或校验失败则停止。系统包操作
@@ -49,21 +58,6 @@ CUA 使用已同步仓库的 `cua-driver-bin` 和 `cua-hyprland-plugin`，如果
   不把 Clash 日志、缓存、账号状态一起打包。支持可选的 `--clash-state DIR`
   作为已有 Clash 快照输入，仍只写入全新应用目录。优先用单文件 `--clash-profile`。
 
-需要在移动盘保留私有 profile 时，可使用对称加密，密码通过 GPG 窗口输入，
-不进命令历史。不要将密码与移动盘放在一起：
-
-```bash
-umask 077
-gpg --symmetric --cipher-algo AES256 --output /path/to/clash-profile.yaml.gpg \
-  ~/dotfiles-private/clash/config.yaml
-# 新机器恢复：只在本机用户目录写明文临时文件
-scratch="$(mktemp -d)"
-gpg --output "$scratch/clash.yaml" --decrypt /path/to/clash-profile.yaml.gpg &&
-  ./setup.sh --platform omarchy --bundle /path/to/omarchy-kit --clash-profile "$scratch/clash.yaml"
-rm -f -- "$scratch/clash.yaml"
-rmdir -- "$scratch"
-```
-
 ## 桌面差异与继续恢复
 
 - V5 的键位和 Master/Scrolling/Floating 逻辑是本次已用方案。只追加用户级 Lua；
@@ -81,18 +75,17 @@ rmdir -- "$scratch"
   Antigravity、Grok Bot 等大包可保留签名缓存，非首阶段依赖。
 - 不恢复一般旧文档、图片、录音、Codex 产物，或把过往其他桌面的配置套进 Omarchy。
 
-## 从移动盘直接执行
+## 创建日期备份（重装前）
 
-准备好的 kit 顶层含 `install.sh`（对应仓库 `linux/omarchy/kit-install.sh`）
-和 `dotfiles-omarchy.tar.gz`（同一仓库的安装子集）。首次重装前，在当前电脑
-对私有配置加密备份一次，记住本机 GPG 提示里设的密码：
+准备好两个相邻的完整 Git 仓库，并先在私库本地缓存已核验的
+`origin/omarchy-kit-4.5.0`。先备份公库和签名 kit，再在本机用 GPG 加密整个
+私库 Git bundle。密码只输在本机 GPG 提示里，不要通过聊天发送或和盘放一起。
 
 ```bash
-kit=/run/media/$USER/MYDISK/omarchy-kit
-bash "$kit/install.sh" --seal-profile
+bash ~/dotfiles/linux/omarchy/backup.sh --prepare
+bash ~/dotfiles/linux/omarchy/backup.sh --seal
 ```
 
-重装后在 Omarchy 终端执行 `bash "$kit/install.sh"`。不用提前复制、解压或
-联网；脚本自己解包，在本机临时解密私有配置，然后通过 Pacman 校验并装包。
-已有本地私库时可直接使用本地 profile；不会在移动盘写明文。
-要先看改动，运行 `bash "$kit/install.sh" --dry-run`。安装完成后打开 Clash Verge。
+`--prepare` 不覆盖已有目录，`--seal` 不覆盖已有密文。私库明文只在内存临时目录
+往返验证，移动盘仅保存验证成功的密文。恢复时仍然运行
+`bash dotfiles/setup.sh --platform omarchy`。

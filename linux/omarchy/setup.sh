@@ -2,6 +2,20 @@
 set -euo pipefail
 umask 077
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+root_dir="$(cd -- "$here/../.." && pwd -P)"
+neighbor="$(dirname -- "$root_dir")"
+private="$neighbor/dotfiles-private"
+kit_branch=refs/heads/omarchy-kit-4.5.0
+archive_tmp= profile_tmp= scratch=
+cleanup() {
+  if [[ -n $scratch ]]; then
+    [[ ! -d $scratch/keyring ]] || sudo rm -rf -- "$scratch/keyring"
+    rm -rf -- "$scratch"
+  fi
+  [[ -z $archive_tmp ]] || rm -rf -- "$archive_tmp"
+  [[ -z $profile_tmp ]] || rm -rf -- "$profile_tmp"
+}
+trap cleanup EXIT
 bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=0
 die() { printf 'Omarchy: %s\n' "$*" >&2; exit 1; }
 log() { printf 'Omarchy: %s\n' "$*"; }
@@ -26,6 +40,82 @@ if [[ -n $proxy ]]; then
   [[ $proxy =~ ^http://(127\.0\.0\.1|localhost):[0-9]{1,5}/?$ ]] || die "Proxy must be an HTTP endpoint on loopback."
 fi
 ((! cua)) || [[ -n $proxy ]] || die "--install-cua requires an active --proxy-url."
+# Two adjacent repos are sufficient: prefer a local (USB) kit to any Git operation.
+if [[ -z $profile && -z $snapshot && -f $private/clash/config.yaml && ! -L $private/clash/config.yaml ]]; then
+  profile="$private/clash/config.yaml"
+fi
+encrypted_private="$neighbor/dotfiles-private.git.bundle.gpg"
+if [[ -z $profile && -z $snapshot && ( -e $encrypted_private || -L $encrypted_private ) ]]; then
+  [[ -f $encrypted_private && ! -L $encrypted_private ]] || die 'Invalid encrypted private backup.'
+  if ((dry)); then
+    log 'Found encrypted private backup; dry run does not ask for its passphrase.'
+  else
+    profile_tmp=$(mktemp -d /dev/shm/omarchy-private.XXXXXXXX)
+    log 'Unlock the encrypted private backup locally to restore only Clash config.'
+    gpg --output "$profile_tmp/private.bundle" --decrypt -- "$encrypted_private" ||
+      die 'Could not unlock the private backup.'
+    git init --quiet --bare "$profile_tmp/private.git"
+    git --git-dir="$profile_tmp/private.git" fetch --quiet --no-tags --no-recurse-submodules \
+      "$profile_tmp/private.bundle" refs/heads/main ||
+      die 'Encrypted backup does not contain the expected private main branch.'
+    profile="$profile_tmp/clash.yaml"
+    git --git-dir="$profile_tmp/private.git" show FETCH_HEAD:clash/config.yaml > "$profile" ||
+      die 'Clash config is missing from the encrypted private backup.'
+    rm -rf -- "$profile_tmp/private.git" "$profile_tmp/private.bundle"
+  fi
+fi
+if [[ -z $profile && -z $snapshot && ! -e $encrypted_private && -f $neighbor/RECOVERY.txt ]]; then
+  if ((dry)); then
+    log 'Dated backup has no encrypted private bundle; this preflight checks public files only.'
+  else
+    die 'Dated backup is missing its encrypted private Git bundle. Seal the backup on the source machine first.'
+  fi
+fi
+app_home="${XDG_DATA_HOME:-$HOME/.local/share}/io.github.clash-verge-rev.clash-verge-rev"
+if [[ -z $bundle ]]; then
+  for candidate in "$neighbor/omarchy-kit" "$private/omarchy-kit"; do
+    if [[ -e $candidate || -L $candidate ]]; then
+      [[ -d $candidate && ! -L $candidate ]] || die 'Invalid local Omarchy kit directory.'
+      bundle=$candidate
+      log 'Using the adjacent offline kit.'
+      break
+    fi
+  done
+fi
+if [[ -z $bundle ]]; then
+  local_archive=
+  for candidate in "$neighbor" "$private"; do
+    if [[ -e $candidate/omarchy-kit.tar.gz || -L $candidate/omarchy-kit.tar.gz ]]; then
+      [[ -f $candidate/omarchy-kit.tar.gz && ! -L $candidate/omarchy-kit.tar.gz &&
+         -f $candidate/SHA256SUMS && ! -L $candidate/SHA256SUMS ]] || die 'Invalid adjacent kit archive or checksum.'
+      local_archive=$candidate
+      break
+    fi
+  done
+  if [[ -n $local_archive ]]; then
+    archive_tmp=$(mktemp -d)
+    log 'Using the adjacent offline kit archive.'
+    bundle=$(python3 "$here/unpack-kit.py" "$local_archive" "$archive_tmp")
+  elif [[ -e $private/.git ]] && git -C "$private" remote get-url origin >/dev/null 2>&1; then
+    archive_tmp=$(mktemp -d)
+    log 'Fetching the pinned kit branch from the adjacent private repo origin.'
+    origin=$(git -C "$private" remote get-url origin)
+    git init --bare --quiet "$archive_tmp/git"
+    fetch_git=(git -C "$private" --git-dir="$archive_tmp/git")
+    transport=(--depth=1)
+    [[ $origin != /* && $origin != ./* && $origin != ../* ]] || transport=()
+    "${fetch_git[@]}" fetch --no-tags --no-recurse-submodules "${transport[@]}" -- "$origin" "$kit_branch" ||
+      die 'Kit branch unavailable; use the dated offline backup beside the two repositories.'
+    [[ $("${fetch_git[@]}" ls-tree --name-only FETCH_HEAD | LC_ALL=C sort) == $'SHA256SUMS\nomarchy-kit.tar.gz' ]] ||
+      die 'The private kit branch does not have the expected two files.'
+    "${fetch_git[@]}" show FETCH_HEAD:SHA256SUMS > "$archive_tmp/SHA256SUMS"
+    "${fetch_git[@]}" show FETCH_HEAD:omarchy-kit.tar.gz > "$archive_tmp/omarchy-kit.tar.gz"
+    bundle=$(python3 "$here/unpack-kit.py" "$archive_tmp" "$archive_tmp")
+  elif ! pacman -Q clash-verge-rev mihomo clash-geoip >/dev/null 2>&1 ||
+       [[ -n $profile && ! -d $app_home ]]; then
+    die 'No offline kit beside the repositories and no private Git origin to fetch it from.'
+  fi
+fi
 [[ -z $profile || -s $profile ]] || die "The private Clash profile is missing or empty."
 [[ -z $snapshot || -d $snapshot ]] || die "The private Clash snapshot is missing."
 [[ -z $profile || -z $snapshot ]] || die "Choose --clash-profile or --clash-state, not both."
@@ -97,7 +187,6 @@ if ((!dry && ${#packages[@]})); then
       die "Missing stock dependency $dep; add the compatible signed package and its dependencies to the bundle."
   done
   scratch=$(mktemp -d)
-  trap 'sudo rm -rf -- "$scratch/keyring"; rm -rf -- "$scratch"' EXIT
   strict_conf=$scratch/pacman.conf
   local_gpg=$scratch/keyring
   cat > "$strict_conf" <<'CONF'
