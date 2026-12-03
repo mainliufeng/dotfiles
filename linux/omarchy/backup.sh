@@ -29,7 +29,7 @@ case "${1:-}" in
     [[ ! -e $dest && ! -L $dest ]] || die 'The dated directory already exists; no files were overwritten.'
     [[ $(git -C "$repo" rev-parse --is-shallow-repository) == false ]] || die 'A full public Git clone is required.'
     commit=$(git -C "$repo" rev-parse refs/heads/main)
-    checkout_paths=(setup.sh linux/omarchy/{LICENSE.omarchy,README.md,overlay,restore.py,setup.sh,unpack-kit.py})
+    checkout_paths=(setup.sh linux/omarchy/{LICENSE.omarchy,README.md,overlay,restore.py,setup.sh,unpack-kit.py,wayvnc.sh,wayvnc-tailnet.service})
     [[ $(git -C "$repo" ls-tree -r "$commit" -- "${checkout_paths[@]}" | awk '$1 != "100644" && $1 != "100755" { print }') == '' ]] ||
       die 'The public portable subset must only contain regular files.'
     stage=$(mktemp -d "$(dirname -- "$dest")/.omarchy-backup.XXXXXXXX")

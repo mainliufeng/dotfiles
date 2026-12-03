@@ -20,6 +20,7 @@ Options:
   --clash-state DIR      Restore a complete private Clash profile snapshot (Omarchy)
   --proxy-url URL        Use an already running local Clash proxy (Omarchy)
   --install-cua          Install CUA packages from synced repositories (Omarchy)
+  --install-wayvnc       Restore Tailscale-only WayVNC (Omarchy)
   --common-only          Set up only common modules
   --platform-only        Set up only platform modules
   --platform linux|macos|omarchy Override platform detection
@@ -46,7 +47,7 @@ while [[ $# -gt 0 ]]; do
       OMARCHY_ARGS+=("$1" "$2")
       shift 2
       ;;
-    --install-cua)
+    --install-cua|--install-wayvnc)
       OMARCHY_ARGS+=("$1")
       shift
       ;;

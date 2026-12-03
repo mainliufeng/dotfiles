@@ -98,3 +98,10 @@ bash ~/dotfiles/linux/omarchy/backup.sh --seal-plaintext
 - Neovim 继续使用 Omarchy 的 LazyVim 和现有主题。追加旧补全、命令搜索、LSP、Git、Harpoon、编号终端及调试键，不运行旧的全量安装脚本。首次启动 Neovim 时，Lazy 需要联网安装新增的固定版本插件；离线安装入口只写配置，并不预装这些插件。
 - `Space e` 打开 Harpoon（文件树仍可用 `Ctrl+E`、`F3` 或 `Space E`）。有 LSP 工作区符号支持时，普通模式的 `Ctrl+S` 搜工作区符号；其他模式保留原有行为，保存也可使用 `:w`。补全中 `Ctrl+J/K` 上下选择，签名帮助仍可用普通模式的 `gK`。
 - Go 调试使用 Delve（`dlv`）。新机器若没装，在 Clash 联网后用 `sudo pacman -S --needed delve` 安装；脚本不会为调试器阻断离线配置恢复。
+
+### 安卓远程桌面（可选）
+联网装好基础环境后运行 `bash dotfiles/setup.sh --platform omarchy --install-wayvnc`。
+电脑需要先加入自己的 Tailscale 网络；WayVNC 跟随图形桌面登录启动，注销后停止，只监听本机的 Tailscale IPv4 和 5900 端口。
+安卓 AVNC 填 Tailscale 地址、端口和 Linux 用户名。首次启动在电脑本地生成独立密码和 TLS 证书，保留已有密码，不写入 Git。密码在电脑终端查看：
+`sed -n 's/^password=//p' ~/.config/wayvnc/config`。
+从未启动过该服务的机器须先登录图形桌面。停用：`systemctl --user disable --now wayvnc-session.service`。

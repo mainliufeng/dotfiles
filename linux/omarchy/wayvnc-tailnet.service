@@ -1,0 +1,14 @@
+[Unit]
+Description=WayVNC for the active Wayland desktop over Tailscale
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/bash -c 'exec "$${XDG_CONFIG_HOME:-$$HOME/.config}/wayvnc/wayvnc-tailnet.sh" run'
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=graphical-session.target

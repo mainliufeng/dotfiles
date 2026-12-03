@@ -16,7 +16,7 @@ cleanup() {
   [[ -z $profile_tmp ]] || rm -rf -- "$profile_tmp"
 }
 trap cleanup EXIT
-bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=0
+bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=0 vnc=0
 die() { printf 'Omarchy: %s\n' "$*" >&2; exit 1; }
 log() { printf 'Omarchy: %s\n' "$*"; }
 while (($#)); do
@@ -27,7 +27,7 @@ while (($#)); do
         --bundle) bundle=$2;; --clash-profile) profile=$2;; --clash-state) snapshot=$2;; --proxy-url) proxy=$2;;
       esac
       shift;;
-    --dry-run) dry=1;; --install-cua) cua=1;; *) die "unknown option: $1";;
+    --dry-run) dry=1;; --install-cua) cua=1;; --install-wayvnc) vnc=1;; *) die "unknown option: $1";;
   esac
   shift
 done
@@ -276,5 +276,19 @@ if ((cua)); then
       sudo --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY pacman -S --needed -- "${missing[@]}"
     fi
     log 'Check CUA plugin activation in the target Hyprland session; setup does not reload it.'
+  fi
+fi
+
+if ((vnc)); then
+  log 'WayVNC: install from synced repositories if missing and enable only in a graphical session.'
+  if ((!dry)); then
+    if ! pacman -Q wayvnc >/dev/null 2>&1; then
+      names=$(pacman -Sp --needed --print-format '%n' -- wayvnc) || die 'Cannot resolve WayVNC.'
+      while IFS= read -r name; do
+        [[ -z $name ]] || ! pacman -Q "$name" >/dev/null 2>&1 || die "WayVNC would replace installed $name."
+      done <<< "$names"
+      sudo --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY pacman -S --needed -- wayvnc
+    fi
+    bash "$here/wayvnc.sh" install
   fi
 fi
