@@ -6,19 +6,29 @@ conf="$here/sddm-desktop-choice.conf"
 target=/etc/sddm.conf.d/zz-local-desktop-choice.conf
 die() { printf 'Plasma fallback: %s\n' "$*" >&2; exit 1; }
 check_effective() {
-  LC_ALL=C /usr/bin/sddm --example-config |
-    awk -F= '
-      /^\[/ { section=$0; next }
-      section=="[Theme]" && $1=="Current" { theme=($2=="") }
-      section=="[Autologin]" && $1=="User" { user=($2=="") }
-      section=="[Autologin]" && $1=="Session" { session=($2=="") }
-      section=="[Autologin]" && $1=="Relogin" { relogin=($2=="false") }
-      END { exit !(theme && user && session && relogin) }'
+  # --example-config prints compiled defaults, not merged local settings.
+  python3 - "$conf" "$target" <<'PYCONF'
+import configparser, glob, sys
+src, target = sys.argv[1:]
+parser = configparser.RawConfigParser(strict=False)
+parser.optionxform = str
+paths = sorted(glob.glob("/usr/lib/sddm/sddm.conf.d/*.conf"))
+paths += sorted(set(glob.glob("/etc/sddm.conf.d/*.conf") + [target]))
+paths += ["/etc/sddm.conf"]
+parser.read([src if p == target else p for p in paths])
+for section, name, expected in (("Theme", "Current", "breeze"),
+    ("Autologin", "User", ""), ("Autologin", "Session", ""),
+    ("Autologin", "Relogin", "false")):
+    if parser.get(section, name, fallback=None) != expected:
+        sys.exit(1)
+PYCONF
 }
 [[ -d /etc/sddm.conf.d && -x /usr/bin/sddm-greeter-qt6 ]] || die 'Expected an installed Qt6 SDDM.'
 [[ ! -L $target ]] || die "Refusing to follow $target."
 if [[ -e $target ]]; then
-  [[ -f $target ]] && cmp -s -- "$conf" "$target" || die "Existing $target differs; left it unchanged."
+  [[ -f $target ]] || die "Existing $target is not a regular file."
+  cmp -s -- "$conf" "$target" || cmp -s -- <(sed 's/^Current=breeze$/Current=/' "$conf") "$target" ||
+    die "Existing $target differs; left it unchanged."
 fi
 packages=(plasma-desktop konsole dolphin)
 missing=()
@@ -41,8 +51,11 @@ pacman -Q -- "${packages[@]}" >/dev/null || die 'Plasma packages were not instal
   die 'Missing Plasma Wayland session.'
 [[ -s /usr/local/share/wayland-sessions/omarchy.desktop || -s /usr/share/wayland-sessions/omarchy.desktop ]] ||
   die 'Missing Omarchy session; no login change made.'
-if [[ -f $target ]]; then
-  check_effective || die 'Existing login settings override the session picker.'
+grep -qx 'QtVersion=6' /usr/share/sddm/themes/breeze/metadata.desktop ||
+  die 'Missing Breeze Qt6 theme.'
+check_effective || die 'Other SDDM settings would override the session picker; no login change made.'
+python3 "$here/plasma-personal.py"
+if [[ -f $target ]] && cmp -s -- "$conf" "$target"; then
   printf 'Plasma fallback: already configured.\n'
   exit
 fi
@@ -51,12 +64,13 @@ fi
 runtime=$(mktemp -d)
 trap 'rmdir -- "$runtime"' EXIT
 rc=0
-env XDG_RUNTIME_DIR="$runtime" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software   timeout 5s /usr/bin/sddm-greeter-qt6 --test-mode || rc=$?
+env XDG_RUNTIME_DIR="$runtime" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software   timeout 5s /usr/bin/sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/breeze || rc=$?
 [[ $rc == 124 ]] || die "Qt6 greeter preview exited ($rc); no login change made."
-[[ ! -e $target && ! -L $target ]] || die "Unexpected $target; left it unchanged."
-sudo install -o root -g root -m 0644 -- "$conf" "$target"
-if ! check_effective; then
-  if cmp -s -- "$conf" "$target"; then sudo rm -- "$target"; fi
-  die 'Other SDDM settings took precedence; rolled back the new drop-in.'
+[[ ! -L $target ]] || die "Unexpected symlink $target."
+if [[ -e $target ]]; then
+  cmp -s -- <(sed 's/^Current=breeze$/Current=/' "$conf") "$target" ||
+    die "Unexpected $target; left it unchanged."
 fi
+sudo install -o root -g root -m 0644 -- "$conf" "$target"
+cmp -s -- "$conf" "$target" || die 'Cannot verify the SDDM configuration write.'
 printf 'Plasma fallback: session picker configured for the next SDDM start.\n'

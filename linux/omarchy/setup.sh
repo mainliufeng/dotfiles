@@ -263,7 +263,7 @@ else
 fi
 
 if [[ $plasma == on || ( $plasma == auto && -n $proxy ) ]]; then
-  log 'Plasma fallback: install Plasma, Konsole and Dolphin, then enable the Qt6 SDDM session picker with autologin off.'
+  log 'Plasma fallback: install Plasma, Konsole and Dolphin, then enable the Breeze Qt6 SDDM session picker with autologin off.'
   if ((!dry)); then
     bash "$here/plasma-fallback.sh"
   fi

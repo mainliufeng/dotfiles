@@ -110,8 +110,12 @@ bash ~/dotfiles/linux/omarchy/backup.sh --seal-plaintext
 Omarchy 联网恢复阶段默认安装 `plasma-desktop`、`konsole` 和 `dolphin`；
 不放入离线 kit，也不升级已有系统包。直连可在同一入口加 `--install-plasma`，
 不需要备用桌面可传 `--skip-plasma`。脚本在确认两套会话和 Qt6 登录页可用后，
-只新增 `/etc/sddm.conf.d/zz-local-desktop-choice.conf`，启用 SDDM 内置 Qt6 登录页，
+只新增 `/etc/sddm.conf.d/zz-local-desktop-choice.conf`，启用带会话选择的 Breeze Qt6 登录页，
 关闭自动登录，不更换登录管理器、重启 SDDM 或注销当前会话。
+
+Plasma 复用旧 `linux/desktop/kde/plasma6.kksrc` 中与新版兼容的窗口、数字桌面和常用启动器快捷键，
+不导入旧活动 ID、第三方 KWin 脚本、X11 或整套外观。原配置在写入前备份；不改 Hyprland。
+若 Plasma 正在运行，退出后从 Omarchy 或 TTY 运行 `python3 dotfiles/linux/omarchy/plasma-personal.py`。
 
 下次 SDDM 启动后可选择 **Omarchy (Hyprland uwsm)** 或 **Plasma (Wayland)**。
 Plasma 只用于绕过 Hyprland 用户桌面故障；SDDM 自身的渲染器或系统启动异常仍需 TTY。
