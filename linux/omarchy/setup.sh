@@ -263,7 +263,7 @@ else
 fi
 
 if [[ $cua == on || ( $cua == auto && -n $proxy ) ]]; then
-  log 'CUA: install missing driver and Hyprland plugin from synced repositories; no system upgrade.'
+  log 'CUA: install missing packages and enable local input on Hyprland login; no system upgrade.'
   if ((!dry)); then
     mapfile -t missing < <(for pkg in cua-driver-bin cua-hyprland-plugin; do pacman -Q "$pkg" >/dev/null 2>&1 || echo "$pkg"; done)
     if ((${#missing[@]})); then
@@ -276,7 +276,10 @@ if [[ $cua == on || ( $cua == auto && -n $proxy ) ]]; then
       [[ -z $proxy ]] || cua_sudo+=(--preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY)
       "${cua_sudo[@]}" pacman -S --needed -- "${missing[@]}"
     fi
-    log 'CUA packages installed; setup does not load the plugin or enable background control.'
+    python3 "$here/cua-setup.py" enable
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
+      hyprctl reload || log 'CUA configured; it will be loaded at the next Hyprland login.'
+    fi
   fi
 elif [[ $cua == auto ]]; then
   log 'CUA is installed in the online phase, not during the offline bootstrap.'

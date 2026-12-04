@@ -31,16 +31,22 @@ bash /path/to/dotfiles/setup.sh --platform omarchy
 需要替换时请在 GUI 中手工导入，而不是删除运行时数据。
 
 打开 Clash Verge，确认选中 **Omarchy offline** 且本地代理端口为 7897。
-脚本不自动改 TUN 或系统代理。联网恢复阶段默认安装 CUA：
+脚本不自动改 TUN 或系统代理。联网恢复阶段默认安装 CUA 并启用本机输入：
 
 ```bash
 bash /path/to/dotfiles/setup.sh --platform omarchy --proxy-url http://127.0.0.1:7897
 ```
 
 CUA 的 `cua-driver-bin` 和 `cua-hyprland-plugin` 从已同步的仓库安装，不在离线 kit 内。
-可以联网直连时也可显式传 `--install-cua`；不想装时传 `--skip-cua`。已装的包不会
-重装；如果依赖解析需要替换已装包则停止。此步骤只安装包，不自动加载插件、开启后台
-控制、重启桌面或加入 Tailscale。中国镜像如需配置，仅在已验证的 Omarchy
+可以联网直连时也可显式传 `--install-cua`；不想装或启用时在这次运行传 `--skip-cua`。
+已装的包不会重装；如果依赖解析需要替换已装包则停止。安装后写入个人 Hyprland Lua
+配置；有活动的 Hyprland 会话时热加载，否则下次登录时生效。输入端点只供本机同 UID
+连接，保留 CUA Driver 的动作权限，不开放网络、不注册其他 Agent、不重启桌面。
+Hyprland 插件必须匹配合成器 ABI；不同应用的后台输入支持不同。
+要关闭已启用的输入，运行
+`python3 /path/to/dotfiles/linux/omarchy/cua-setup.py disable && hyprctl reload`。
+
+中国镜像如需配置，仅在已验证的 Omarchy
 稳定版安装中将 `[omarchy]` 仓库的 Server 改为
 `https://pkgs.omarchy.cn/stable/$arch`；保留其他仓库、签名和优先级，不覆盖
 `/etc/pacman.conf`。正常系统更新应按 Omarchy 的支持流程执行，不跑部分升级。
