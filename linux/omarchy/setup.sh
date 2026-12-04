@@ -16,7 +16,7 @@ cleanup() {
   [[ -z $profile_tmp ]] || rm -rf -- "$profile_tmp"
 }
 trap cleanup EXIT
-bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=0 vnc=0
+bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=auto vnc=0
 die() { printf 'Omarchy: %s\n' "$*" >&2; exit 1; }
 log() { printf 'Omarchy: %s\n' "$*"; }
 while (($#)); do
@@ -27,7 +27,7 @@ while (($#)); do
         --bundle) bundle=$2;; --clash-profile) profile=$2;; --clash-state) snapshot=$2;; --proxy-url) proxy=$2;;
       esac
       shift;;
-    --dry-run) dry=1;; --install-cua) cua=1;; --install-wayvnc) vnc=1;; *) die "unknown option: $1";;
+    --dry-run) dry=1;; --install-cua) cua=on;; --skip-cua) cua=off;; --install-wayvnc) vnc=1;; *) die "unknown option: $1";;
   esac
   shift
 done
@@ -39,7 +39,6 @@ read -r _ omarchy_ver < <(pacman -Q omarchy) || die "An installed Omarchy is req
 if [[ -n $proxy ]]; then
   [[ $proxy =~ ^http://(127\.0\.0\.1|localhost):[0-9]{1,5}/?$ ]] || die "Proxy must be an HTTP endpoint on loopback."
 fi
-((! cua)) || [[ -n $proxy ]] || die "--install-cua requires an active --proxy-url."
 # Two adjacent repos are sufficient: prefer a local (USB) kit to any Git operation.
 if [[ -z $profile && -z $snapshot && -f $private/clash/config.yaml && ! -L $private/clash/config.yaml ]]; then
   profile="$private/clash/config.yaml"
@@ -260,11 +259,11 @@ if [[ -n $proxy ]]; then
   fi
   export http_proxy=$proxy https_proxy=$proxy HTTP_PROXY=$proxy HTTPS_PROXY=$proxy
 else
-  log 'Start Clash Verge and select the restored profile. To check egress, rerun with --proxy-url http://127.0.0.1:7897.'
+  log 'Start Clash Verge and select the restored profile. To continue the online restore, rerun with --proxy-url http://127.0.0.1:7897.'
 fi
 
-if ((cua)); then
-  log 'CUA install requested (uses existing sync DB; no forced Hyprland or system upgrade).'
+if [[ $cua == on || ( $cua == auto && -n $proxy ) ]]; then
+  log 'CUA: install missing driver and Hyprland plugin from synced repositories; no system upgrade.'
   if ((!dry)); then
     mapfile -t missing < <(for pkg in cua-driver-bin cua-hyprland-plugin; do pacman -Q "$pkg" >/dev/null 2>&1 || echo "$pkg"; done)
     if ((${#missing[@]})); then
@@ -273,10 +272,14 @@ if ((cua)); then
       while IFS= read -r name; do
         [[ -z $name ]] || ! pacman -Q "$name" >/dev/null 2>&1 || die "CUA would replace installed $name; review ABI first."
       done <<< "$names"
-      sudo --preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY pacman -S --needed -- "${missing[@]}"
+      cua_sudo=(sudo)
+      [[ -z $proxy ]] || cua_sudo+=(--preserve-env=http_proxy,https_proxy,HTTP_PROXY,HTTPS_PROXY)
+      "${cua_sudo[@]}" pacman -S --needed -- "${missing[@]}"
     fi
-    log 'Check CUA plugin activation in the target Hyprland session; setup does not reload it.'
+    log 'CUA packages installed; setup does not load the plugin or enable background control.'
   fi
+elif [[ $cua == auto ]]; then
+  log 'CUA is installed in the online phase, not during the offline bootstrap.'
 fi
 
 if ((vnc)); then

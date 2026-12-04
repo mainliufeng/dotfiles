@@ -24,23 +24,23 @@ bash /path/to/dotfiles/setup.sh --platform omarchy
 - 自定义来源可传 `--bundle /path/to/omarchy-kit --clash-profile /path/to/profile.yaml`。
   先加 `--dry-run` 可检查；加密备份的 dry run 不会要求输入密码。
 
-安装使用本地 `pacman -U`，不是复制孤立的二进制。仅安装缺失的包，不下载、
+离线阶段使用本地 `pacman -U`，不是复制孤立的二进制。仅安装缺失的包，不下载、
 不升级系统，也不调整用户现有的包。依赖不足/版本不合或校验失败则停止。系统包操作
 可能要求在终端输入一次 sudo 密码。新的 Clash Verge 数据目录会写入已选中的私有
 本地 profile，和 GeoIP/GeoSite 离线数据。对已经用过的 Clash Verge 则绝不覆盖配置；
 需要替换时请在 GUI 中手工导入，而不是删除运行时数据。
 
 打开 Clash Verge，确认选中 **Omarchy offline** 且本地代理端口为 7897。
-脚本不自动改 TUN 或系统代理。检查连接并选择安装 CUA：
+脚本不自动改 TUN 或系统代理。联网恢复阶段默认安装 CUA：
 
 ```bash
-./setup.sh --platform omarchy --proxy-url http://127.0.0.1:7897
-./setup.sh --platform omarchy --proxy-url http://127.0.0.1:7897 --install-cua
+bash /path/to/dotfiles/setup.sh --platform omarchy --proxy-url http://127.0.0.1:7897
 ```
 
-CUA 使用已同步仓库的 `cua-driver-bin` 和 `cua-hyprland-plugin`，如果解析结果要替换
-已安装包则退出；需另行核对 compositor/plugin ABI 并在合适时启动/验证。脚本不重启桌面、
-窗口或电脑，不自动拉起 CUA 或加入 Tailscale。中国镜像如需配置，仅在已验证的 Omarchy
+CUA 的 `cua-driver-bin` 和 `cua-hyprland-plugin` 从已同步的仓库安装，不在离线 kit 内。
+可以联网直连时也可显式传 `--install-cua`；不想装时传 `--skip-cua`。已装的包不会
+重装；如果依赖解析需要替换已装包则停止。此步骤只安装包，不自动加载插件、开启后台
+控制、重启桌面或加入 Tailscale。中国镜像如需配置，仅在已验证的 Omarchy
 稳定版安装中将 `[omarchy]` 仓库的 Server 改为
 `https://pkgs.omarchy.cn/stable/$arch`；保留其他仓库、签名和优先级，不覆盖
 `/etc/pacman.conf`。正常系统更新应按 Omarchy 的支持流程执行，不跑部分升级。
