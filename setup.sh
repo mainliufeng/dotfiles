@@ -21,6 +21,8 @@ Options:
   --proxy-url URL        Use an already running local Clash proxy (Omarchy)
   --install-cua          Install and enable local CUA, including on a direct connection (Omarchy)
   --skip-cua             Skip CUA in the online restore phase (Omarchy)
+  --install-plasma       Install Plasma and the SDDM session picker (Omarchy)
+  --skip-plasma          Skip the Plasma fallback in the online phase (Omarchy)
   --install-wayvnc       Restore Tailscale-only WayVNC (Omarchy)
   --common-only          Set up only common modules
   --platform-only        Set up only platform modules
@@ -48,7 +50,7 @@ while [[ $# -gt 0 ]]; do
       OMARCHY_ARGS+=("$1" "$2")
       shift 2
       ;;
-    --install-cua|--skip-cua|--install-wayvnc)
+    --install-cua|--skip-cua|--install-plasma|--skip-plasma|--install-wayvnc)
       OMARCHY_ARGS+=("$1")
       shift
       ;;

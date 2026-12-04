@@ -30,12 +30,12 @@ done
 # back to a closed loopback endpoint. The entry should use neither HTTP nor GitHub.
 export GIT_ALLOW_PROTOCOL=file GIT_NO_LAZY_FETCH=1 GIT_TERMINAL_PROMPT=0
 export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 NO_PROXY= no_proxy=
-(cd "$backup" && bash dotfiles/setup.sh --platform omarchy --dry-run --install-cua) | tee "$scratch/portable.log"
+(cd "$backup" && bash dotfiles/setup.sh --platform omarchy --dry-run --install-cua --install-plasma) | tee "$scratch/portable.log"
 grep -F 'Using the adjacent offline kit.' "$scratch/portable.log"
 bash "$repo/setup.sh" --platform omarchy --bundle "$kit" \
-  --clash-profile "$scratch/fixture-source/clash/config.yaml" --dry-run --install-cua | tee "$scratch/full.log"
-cmp -s <(grep -E 'planned user files|enable local input' "$scratch/portable.log") \
-       <(grep -E 'planned user files|enable local input' "$scratch/full.log")
+  --clash-profile "$scratch/fixture-source/clash/config.yaml" --dry-run --install-cua --install-plasma | tee "$scratch/full.log"
+cmp -s <(grep -E 'planned user files|enable local input|Plasma fallback:' "$scratch/portable.log") \
+       <(grep -E 'planned user files|enable local input|Plasma fallback:' "$scratch/full.log")
 test ! -e "$XDG_DATA_HOME" && test ! -e "$XDG_STATE_HOME" && test ! -e "$HOME/.zshrc"
 # Dry-run skips CUA writes. Exercise the archived helper separately in a sandboxed home.
 python3 "$backup/dotfiles/linux/omarchy/cua-setup.py" enable --config-dir "$XDG_CONFIG_HOME/hypr"

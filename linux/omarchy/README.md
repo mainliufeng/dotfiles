@@ -105,6 +105,19 @@ bash ~/dotfiles/linux/omarchy/backup.sh --seal-plaintext
 - `Space e` 打开 Harpoon（文件树仍可用 `Ctrl+E`、`F3` 或 `Space E`）。有 LSP 工作区符号支持时，普通模式的 `Ctrl+S` 搜工作区符号；其他模式保留原有行为，保存也可使用 `:w`。补全中 `Ctrl+J/K` 上下选择，签名帮助仍可用普通模式的 `gK`。
 - Go 调试使用 Delve（`dlv`）。新机器若没装，在 Clash 联网后用 `sudo pacman -S --needed delve` 安装；脚本不会为调试器阻断离线配置恢复。
 
+### Plasma 备用桌面
+
+Omarchy 联网恢复阶段默认安装 `plasma-desktop`、`konsole` 和 `dolphin`；
+不放入离线 kit，也不升级已有系统包。直连可在同一入口加 `--install-plasma`，
+不需要备用桌面可传 `--skip-plasma`。脚本在确认两套会话和 Qt6 登录页可用后，
+只新增 `/etc/sddm.conf.d/zz-local-desktop-choice.conf`，启用 SDDM 内置 Qt6 登录页，
+关闭自动登录，不更换登录管理器、重启 SDDM 或注销当前会话。
+
+下次 SDDM 启动后可选择 **Omarchy (Hyprland uwsm)** 或 **Plasma (Wayland)**。
+Plasma 只用于绕过 Hyprland 用户桌面故障；SDDM 自身的渲染器或系统启动异常仍需 TTY。
+撤销只需移除上述 drop-in，原登录配置保留。若发现同名不同内容的 drop-in，
+或其他配置覆盖，脚本停止而不是覆盖。
+
 ### 安卓远程桌面（可选）
 联网装好基础环境后运行 `bash dotfiles/setup.sh --platform omarchy --install-wayvnc`。
 电脑需要先加入自己的 Tailscale 网络；WayVNC 跟随图形桌面登录启动，注销后停止，只监听本机的 Tailscale IPv4 和 5900 端口。

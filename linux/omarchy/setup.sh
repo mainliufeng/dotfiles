@@ -16,7 +16,7 @@ cleanup() {
   [[ -z $profile_tmp ]] || rm -rf -- "$profile_tmp"
 }
 trap cleanup EXIT
-bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=auto vnc=0
+bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=auto plasma=auto vnc=0
 die() { printf 'Omarchy: %s\n' "$*" >&2; exit 1; }
 log() { printf 'Omarchy: %s\n' "$*"; }
 while (($#)); do
@@ -27,7 +27,7 @@ while (($#)); do
         --bundle) bundle=$2;; --clash-profile) profile=$2;; --clash-state) snapshot=$2;; --proxy-url) proxy=$2;;
       esac
       shift;;
-    --dry-run) dry=1;; --install-cua) cua=on;; --skip-cua) cua=off;; --install-wayvnc) vnc=1;; *) die "unknown option: $1";;
+    --dry-run) dry=1;; --install-cua) cua=on;; --skip-cua) cua=off;; --install-plasma) plasma=on;; --skip-plasma) plasma=off;; --install-wayvnc) vnc=1;; *) die "unknown option: $1";;
   esac
   shift
 done
@@ -260,6 +260,15 @@ if [[ -n $proxy ]]; then
   export http_proxy=$proxy https_proxy=$proxy HTTP_PROXY=$proxy HTTPS_PROXY=$proxy
 else
   log 'Start Clash Verge and select the restored profile. To continue the online restore, rerun with --proxy-url http://127.0.0.1:7897.'
+fi
+
+if [[ $plasma == on || ( $plasma == auto && -n $proxy ) ]]; then
+  log 'Plasma fallback: install Plasma, Konsole and Dolphin, then enable the Qt6 SDDM session picker with autologin off.'
+  if ((!dry)); then
+    bash "$here/plasma-fallback.sh"
+  fi
+elif [[ $plasma == auto ]]; then
+  log 'Plasma fallback is installed in the online phase, not during the offline bootstrap.'
 fi
 
 if [[ $cua == on || ( $cua == auto && -n $proxy ) ]]; then
