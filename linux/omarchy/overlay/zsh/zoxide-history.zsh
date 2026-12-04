@@ -8,6 +8,11 @@ if [[ -d /usr/share/omarchy && -o interactive ]] &&
       local -a candidates
       candidates=("${(@f)$(command zoxide query --list --exclude "$PWD" -- "$PREFIX" 2>/dev/null)}")
       if (( ${#candidates} )) && [[ -n $candidates[1] ]]; then
+        # Absolute matches often share only $HOME. Do not insert that common
+        # prefix: start menu completion with the first zoxide-ranked directory.
+        if (( ${#candidates} > 1 )); then
+          compstate[insert]=menu
+        fi
         compadd -U -V zoxide-history -- "${candidates[@]}"
         return
       fi

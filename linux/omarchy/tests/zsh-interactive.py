@@ -16,7 +16,9 @@ with tempfile.TemporaryDirectory(prefix="omarchy-zsh-test.") as tmp:
     root = Path(tmp)
     home, config, db = (root / p for p in ("home", "config", "db"))
     target = root / "directory with space omarchyztestneedle"
-    for path in (home, config / "zsh", db, target):
+    project = root / "code" / "mobius"
+    alternative = root / "private" / "mobius"
+    for path in (home, config / "zsh", db, target, project, alternative):
         path.mkdir(parents=True)
     for zsh in source.glob("*.zsh"):
         (config / "zsh" / zsh.name).write_bytes(zsh.read_bytes())
@@ -24,7 +26,8 @@ with tempfile.TemporaryDirectory(prefix="omarchy-zsh-test.") as tmp:
     env = dict(os.environ, HOME=str(home), ZDOTDIR=str(home), XDG_CONFIG_HOME=str(config),
                TERM="xterm-256color", _ZO_DATA_DIR=str(db),
                POWERLEVEL9K_DISABLE_CONFIGURATION_WIZARD="true")
-    subprocess.run(["zoxide", "add", str(target)], env=env, check=True)
+    subprocess.run(["zoxide", "add", str(target), str(alternative), str(project),
+                    str(project), str(project)], env=env, check=True)
 
     pid, fd = pty.fork()
     if not pid:
@@ -54,7 +57,16 @@ with tempfile.TemporaryDirectory(prefix="omarchy-zsh-test.") as tmp:
         time.sleep(0.2)
         os.write(fd, b'\nprint -r -- "PREFCHECK=${PWD:t}"\n')
         wait_for(b"PREFCHECK=directory with space omarchyztestneedle")
-        print("Zsh: keyword+Tab uses local zoxide history, including escaped paths.")
+        os.write(fd, b"z Mobius\t")
+        time.sleep(0.2)
+        os.write(fd, b'\nprint -r -- "RANKCHECK=${PWD:h:t}/${PWD:t}"\n')
+        wait_for(b"RANKCHECK=code/mobius")
+        os.write(fd, b"z ..\n")
+        os.write(fd, b"z Mobius\t")
+        time.sleep(0.2)
+        os.write(fd, b'\t\nprint -r -- "CYCLECHECK=${PWD:h:t}/${PWD:t}"\n')
+        wait_for(b"CYCLECHECK=private/mobius")
+        print("Zsh: Tab selects the top ranked full path, cycles duplicates and escapes spaces.")
     finally:
         try:
             os.kill(pid, signal.SIGHUP)
