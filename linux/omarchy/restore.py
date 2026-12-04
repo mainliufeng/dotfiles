@@ -2,6 +2,7 @@
 """Apply only version-qualified user deltas; never touch packaged defaults."""
 import argparse
 from collections import OrderedDict
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -90,6 +91,60 @@ def merge_shell(old):
     return old if json.loads(modified) == json.loads(old) else modified
 
 
+
+WORKSPACE_WIDGET = "liufeng.nav-workspaces"
+LAYOUT_WIDGET = "liufeng.layout"
+BORDER_BLOCK = """-- BEGIN dotfiles window border
+hl.config({ general = { border_size = 3 } })
+-- END dotfiles window border
+"""
+
+
+def desktop_style_shell(old):
+    s = json.loads(old)
+    found = False
+    for items in s["bar"]["layout"].values():
+        for item in items:
+            if item["id"] in ("omarchy.workspaces", WORKSPACE_WIDGET):
+                item["id"] = WORKSPACE_WIDGET
+                found = True
+    if not found:
+        fail("No existing workspace widget found; kept the user's bar layout.")
+    if not any(item["id"] == LAYOUT_WIDGET for items in s["bar"]["layout"].values() for item in items):
+        for items in s["bar"]["layout"].values():
+            slot = next((i for i, item in enumerate(items) if item["id"] == WORKSPACE_WIDGET), None)
+            if slot is not None:
+                items.insert(slot + 1, {"id": LAYOUT_WIDGET})
+                break
+    for key in ("disabledPlugins", "cloneSourceRestores"):
+        value = "omarchy.workspaces" if key == "disabledPlugins" else WORKSPACE_WIDGET
+        target = s.setdefault(key, [])
+        if value not in target:
+            target.append(value)
+    return old if json.loads(old) == s else json.dumps(s, ensure_ascii=False, indent=2) + "\n"
+
+
+def plan_desktop_style(plan):
+    shell = cfg / "omarchy/shell.json"
+    look = cfg / "hypr/looknfeel.lua"
+    original = read_regular(look).decode()
+    existing = plan.get(look, (None, 0))[0]
+    current = existing.decode() if existing is not None else original
+    if BORDER_BLOCK not in current:
+        current = current.rstrip() + "\n\n" + BORDER_BLOCK
+    existing = plan.get(shell, (None, 0))[0]
+    old = existing.decode() if existing is not None else read_regular(shell).decode()
+    for widget in (WORKSPACE_WIDGET, LAYOUT_WIDGET):
+        for path in sorted((overlay / "omarchy/plugins" / widget).iterdir()):
+            dest = cfg / path.relative_to(overlay)
+            contents = read_regular(path)
+            if dest.exists() and read_regular(dest) != contents and not fengdeck_previous(dest):
+                fail(f"Different local widget file; preserved for manual review: {dest.name}")
+            plan[dest] = (contents, 0o644)
+    plan[look] = (current.encode(), look.stat().st_mode & 0o777)
+    plan[shell] = (desktop_style_shell(old).encode(), shell.stat().st_mode & 0o777)
+
+
 def merge_hotkeys(old):
     edits = {"[Hotkey/TriggerKeys]": ["0=Control+space"], "[Hotkey/AltTriggerKeys]": []}
     pattern = re.compile(r"(?m)^\[Hotkey/(?:Alt)?TriggerKeys\][ \t]*\n(?:(?!^[ \t]*\[)[^\n]*\n?)*")
@@ -173,13 +228,77 @@ def atomic_write(p, payload, mode):
         q.unlink(missing_ok=True)
 
 
+
+FENGDECK_HOOK = '\n-- BEGIN dotfiles FengDeck\nrequire("hypr.fengdeck.loader")\n-- END dotfiles FengDeck\n'
+
+
+FENGDECK_PREVIOUS = {
+    "fengdeck.lua": "579cdc78987590e776e5dd291d49b3fb73f744d09545dc15ab26bac5059592e4",
+    "geometry.lua": "e210bc6296a0236e499a9b11614a9922189f164dec00be64f5d25e0a17b7db6b",
+    "v5.lua": "f6f7df12a4a255d8c92f91559cd0489e583c288a019661ada4ccc21a6feae103",
+    "org.dotfiles.FengDeck.desktop": "978b87b2bef678a9a823fbd10f025cb180afd6e86b8a3cbead685723ec8eafc8",
+}
+
+
+FENGDECK_PREVIOUS_V2 = {
+    "fengdeck.lua": "b3c9670be66ead465f15f12763382a5ac0a6950c1cdfee4bdeaec17cd34093b4",
+    "v5.lua": "a199711fa6548b10df45a18e97c063d4ee79866fcb64148a5d91eda612aa3c67",
+}
+
+
+FENGDECK_PREVIOUS_V3 = {
+    "v5.lua": "3890acb66b8dd1ae8e8515bbf3116ef179abc42be421b770c22ad7ff705115e6",
+    "Workspaces.qml": "04e6c36aa35d3363d8befc031bf384a753b928a8dbdc73a19d60e5b232c05c36",
+}
+
+
+def fengdeck_previous(dest):
+    return (dest.is_file() and not dest.is_symlink()
+            and hashlib.sha256(dest.read_bytes()).hexdigest() in
+            {v.get(dest.name) for v in (FENGDECK_PREVIOUS, FENGDECK_PREVIOUS_V2, FENGDECK_PREVIOUS_V3)})
+
+
+def plan_fengdeck(plan, entry=None):
+    hypr = cfg / "hypr/hyprland.lua"
+    installed = read_regular(hypr)
+    base = (entry if entry is not None else installed).decode()
+    if FENGDECK_HOOK not in base:
+        if 'require("default.hypr.omarchy")' not in base or "hypr.fengdeck.loader" in base:
+            fail("Unexpected FengDeck or Hyprland loader; kept the current config unchanged.")
+        base = base.rstrip() + "\n" + FENGDECK_HOOK
+    source = here / "fengdeck"
+    for name in ("fengdeck.lua", "geometry.lua", "loader.lua", "v5.lua"):
+        dest = cfg / "hypr" / ("v5.lua" if name == "v5.lua" else f"fengdeck/{name}")
+        content = read_regular((overlay / "hypr" if name == "v5.lua" else source) / name)
+        if dest.exists() and read_regular(dest) != content and not fengdeck_previous(dest):
+            fail(f"Existing FengDeck file differs; preserved for manual review: {dest.name}")
+        plan[dest] = (content, 0o644)
+    launcher = data / "applications/org.dotfiles.FengDeck.desktop"
+    if fengdeck_previous(launcher):
+        plan[launcher] = (None, 0)
+    # Put the entry last so the module is present when Hyprland notices the write.
+    plan.pop(hypr, None)
+    plan[hypr] = (base.encode(), hypr.stat().st_mode & 0o777)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--fengdeck-only", action="store_true")
+    parser.add_argument("--desktop-style-only", action="store_true")
     for option in ("--clash-profile", "--clash-state", "--clash-data"):
         parser.add_argument(option, type=Path)
     args = parser.parse_args()
     plan = OrderedDict()
+    if args.fengdeck_only:
+        plan_fengdeck(plan)
+        apply_plan(plan, args.dry_run)
+        return
+    if args.desktop_style_only:
+        plan_fengdeck(plan)
+        plan_desktop_style(plan)
+        apply_plan(plan, args.dry_run)
+        return
     plan_clash(args, plan)
 
     hypr, shell = cfg / "hypr/hyprland.lua", cfg / "omarchy/shell.json"
@@ -194,7 +313,10 @@ def main():
             if path.suffix == ".qml":
                 url = (cfg / "omarchy/plugins").resolve().as_uri().encode()
                 content = content.replace(b"@OMARCHY_PLUGIN_URL@", url)
-            if dest.exists() and not dest.is_symlink() and dest.read_bytes() != content:
+            if (dest.exists() and not dest.is_symlink() and dest.read_bytes() != content
+                    and not (dest in (cfg / "hypr/v5.lua",
+                                       cfg / "omarchy/plugins" / WORKSPACE_WIDGET / "Workspaces.qml")
+                             and fengdeck_previous(dest))):
                 fail(f"Different local overlay exists; preserved for manual review: {dest.relative_to(cfg)}")
             plan[dest] = (content, 0o755 if "hooks" in path.parts else 0o644)
     foot = cfg / "foot/foot.ini"
@@ -217,6 +339,12 @@ def main():
     fcitx = cfg / "fcitx5/config"
     raw = read_regular(fcitx).decode() if fcitx.exists() else ""
     plan[fcitx] = (merge_hotkeys(raw).encode(), 0o644)
+    plan_fengdeck(plan, config_edits[hypr][0])
+    plan_desktop_style(plan)
+    apply_plan(plan, args.dry_run)
+
+
+def apply_plan(plan, dry_run):
     backup = state / f"before-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}"
     changed = 0
     for dest in plan:
@@ -225,13 +353,18 @@ def main():
     for dest, (content, mode) in plan.items():
         if dest.exists() and dest.read_bytes() == content and (mode != 0o755 or dest.stat().st_mode & 0o100):
             continue
-        if not args.dry_run:
+        if not dry_run:
             if dest.exists():
-                relative = dest.relative_to(cfg) if dest.is_relative_to(cfg) else Path("home") / dest.name
+                relative = (dest.relative_to(cfg) if dest.is_relative_to(cfg) else
+                            Path("data") / dest.relative_to(data) if dest.is_relative_to(data)
+                            else Path("home") / dest.name)
                 atomic_write(backup / relative, dest.read_bytes(), 0o600)
-            atomic_write(dest, content, mode)
+            if content is None:
+                dest.unlink()
+            else:
+                atomic_write(dest, content, mode)
         changed += 1
-    print(f"Omarchy: {changed} {'planned' if args.dry_run else 'changed'} user files. Desktop not restarted.")
+    print(f"Omarchy: {changed} {'planned' if dry_run else 'changed'} user files. Desktop not restarted.")
     if backup.is_dir():
         print(f"Omarchy: Backups of changed originals: {backup}")
 

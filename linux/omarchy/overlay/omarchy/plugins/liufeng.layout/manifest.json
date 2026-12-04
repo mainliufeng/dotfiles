@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "liufeng.layout",
+  "name": "Layout",
+  "version": "1.0.0",
+  "author": "Liu Feng",
+  "description": "Current layout of this monitor's workspace",
+  "kinds": ["bar-widget"],
+  "entryPoints": {"barWidget": "Layout.qml"},
+  "barWidget": {
+    "displayName": "Layout",
+    "description": "Current workspace layout",
+    "category": "Compositor",
+    "allowMultiple": false
+  }
+}

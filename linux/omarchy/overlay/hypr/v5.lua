@@ -24,6 +24,19 @@ local function current_mode(workspace)
   return (saved and saved:match('mode%s*=%s*"([a-z]+)"')) or workspace.tiled_layout
 end
 
+-- Read-only status for the bar, keyed by each monitor's own workspace.
+function DotfilesCurrentLayout(id)
+  if FengDeck and FengDeck.active(id) then return "cascade" end
+  for _, workspace in ipairs(hl.get_workspaces()) do
+    if workspace.id == id then return current_mode(workspace) end
+  end
+  return ""
+end
+
+local function refresh_layout_bar()
+  hl.exec_cmd("omarchy-shell -q liufeng.layout refresh")
+end
+
 local function note(message)
   hl.exec_cmd("omarchy-notification-send -g omarchy-v5-layout '" .. message .. "'")
 end
@@ -48,7 +61,17 @@ local function cycle_layout()
   if not workspace or workspace.id < 1 then return end
 
   local id = workspace.id
-  local target = next_mode[current_mode(workspace)] or "master"
+  local deck = FengDeck
+  local in_cascade = deck and deck.active(id)
+  local mode = current_mode(workspace)
+  -- Cascade overlays an already-tiled Master workspace. Do not rewrite its
+  -- saved mode when entering: Hyprland watches that file, and its automatic
+  -- reload would discard the Lua deck immediately after the key handler.
+  if deck and not in_cascade and mode == "master" then
+    if deck.start() then refresh_layout_bar() end
+    return
+  end
+  local target = in_cascade and "scrolling" or (next_mode[mode] or "master")
   local path = mode_file(id)
   local original = read_file(path)
   local quoted_dir = "'" .. modes_dir:gsub("'", "'\\''") .. "'"
@@ -57,6 +80,8 @@ local function cycle_layout()
     note("Workspace layout could not be saved")
     return
   end
+
+  if in_cascade then deck.stop(id) end
 
   local ok = pcall(o.workspace_mode, { workspace = tostring(id), mode = target })
   if not ok then
@@ -75,8 +100,10 @@ local function cycle_layout()
     if not loaded then hl.exec_cmd("omarchy-restart-hyprctl") end
   end
   hl.exec_cmd("omarchy-shell -q omarchy.workspaces refresh; omarchy-shell -q omarchy.dock refresh")
-  note(({ master = "Master", scrolling = "Scrolling", floating = "Floating" })[target])
+  refresh_layout_bar()
 end
+
+DotfilesCycleLayout = cycle_layout
 
 local function master_only(message)
   return function()
@@ -115,13 +142,18 @@ local function fullscreen_state(window, internal, client)
   }))
 end
 
-local function vertical_key(direction, cycle)
+local function vertical_key(direction, cycle, deck_direction)
   local spatial = hl.dsp.focus({ direction = direction })
   local ordered = hl.dsp.layout(cycle .. " loop")
   local enter_master = hl.dsp.layout("focusmaster master")
   return function()
     local workspace = hl.get_active_workspace()
-    if not workspace or workspace.id < 1 or hl.get_active_special_workspace()
+    local special = hl.get_active_special_workspace()
+    if workspace and not special and FengDeck and FengDeck.active(workspace.id) then
+      FengDeck.cycle(deck_direction)
+      return
+    end
+    if not workspace or workspace.id < 1 or special
         or workspace.tiled_layout ~= "master" or current_mode(workspace) ~= "master" then
       hl.dispatch(spatial)
       return
@@ -171,11 +203,11 @@ for _, mods in ipairs({ "", "SHIFT + " }) do
   hl.unbind("SUPER + " .. mods .. "minus")
 end
 
-o.rebind("SUPER + T", "V5: Cycle Master / Scrolling / Floating", cycle_layout)
+o.rebind("SUPER + T", "V5: Cycle Master / Cascade / Scrolling / Floating", cycle_layout)
 o.rebind("SUPER + H", "V5: Narrow master / focus left", horizontal_key("l", "-0.025"))
 o.rebind("SUPER + L", "V5: Widen master / focus right", horizontal_key("r", "+0.025"))
-o.rebind("SUPER + J", "V5: Next in Master / focus down", vertical_key("d", "cyclenext"))
-o.rebind("SUPER + K", "V5: Previous in Master / focus up", vertical_key("u", "cycleprev"))
+o.rebind("SUPER + J", "V5: Next in Master or Cascade / focus down", vertical_key("d", "cyclenext", 1))
+o.rebind("SUPER + K", "V5: Previous in Master or Cascade / focus up", vertical_key("u", "cycleprev", -1))
 for _, mapping in ipairs({ { "H", "l", "left" }, { "J", "d", "down" },
                             { "K", "u", "up" }, { "L", "r", "right" } }) do
   local key, direction, label = table.unpack(mapping)

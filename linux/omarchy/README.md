@@ -111,3 +111,22 @@ bash ~/dotfiles/linux/omarchy/backup.sh --seal-plaintext
 安卓 AVNC 填 Tailscale 地址、端口和 Linux 用户名。首次启动在电脑本地生成独立密码和 TLS 证书，保留已有密码，不写入 Git。密码在电脑终端查看：
 `sed -n 's/^password=//p' ~/.config/wayvnc/config`。
 从未启动过该服务的机器须先登录图形桌面。停用：`systemctl --user disable --now wayvnc-session.service`。
+
+## 层叠窗口和顶栏
+
+Omarchy 主分支的恢复入口会自动安装层叠布局，不需要另外下载或启动应用。
+Super+T 循环：Master → 层叠（Cascade） → Scrolling → Floating → Master。
+在层叠布局中 Super+J/K 按顺序前后轮切，也可以点露出的后层窗口。窗口只为边框和卡片条带保留空间，切换不改尺寸。
+默认仍是 Master；其他布局的按键、全局动画和原有浮动标题栏不变。
+
+新机恢复相邻的 `dotfiles` 和 `dotfiles-private` 仓库的最新 `main` 后，仍运行
+`bash dotfiles/setup.sh --platform omarchy`。无需切换分支或导入专用 bundle。
+已经装好 Omarchy、只想更新层叠布局时，运行 `python3 dotfiles/linux/omarchy/restore.py --fengdeck-only`，
+然后热加载 Hyprland。去掉前先运行 `hyprctl repl 'return FengDeck.recover()'`，
+确认返回 0 后，移除 Hyprland 用户入口中的 FengDeck 区块并热加载，再删除 `hypr/fengdeck` 目录。不需要退出会话或重启。
+
+桌面恢复也会固定显示每个屏幕的十个工作区编号 `1 2 3 4 5 6 7 8 9 0`，空工作区保留并变淡，
+当前工作区用下划线标记。普通窗口边框为 3 像素，保留原主题颜色。
+
+顶栏在工作区编号右侧显示当前布局名称。Super+T 和点击当前工作区都执行同一套轮换，
+成功时不再弹通知，仅在布局保存或应用失败时提示。
