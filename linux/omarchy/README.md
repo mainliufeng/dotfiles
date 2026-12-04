@@ -114,7 +114,7 @@ bash ~/dotfiles/linux/omarchy/backup.sh --seal-plaintext
 
 ## 层叠窗口和顶栏
 
-Omarchy 主分支的恢复入口会自动安装层叠布局，不需要另外下载或启动应用。
+`dotfiles/main` 的 Omarchy 恢复入口会自动安装层叠布局，不需要另外下载或启动应用。
 Super+T 循环：Master → 层叠（Cascade） → Scrolling → Floating → Master。
 在层叠布局中 Super+J/K 按顺序前后轮切，也可以点露出的后层窗口。窗口只为边框和卡片条带保留空间，切换不改尺寸。
 默认仍是 Master；其他布局的按键、全局动画和原有浮动标题栏不变。

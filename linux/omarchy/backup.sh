@@ -29,7 +29,9 @@ case "${1:-}" in
     [[ ! -e $dest && ! -L $dest ]] || die 'The dated directory already exists; no files were overwritten.'
     [[ $(git -C "$repo" rev-parse --is-shallow-repository) == false ]] || die 'A full public Git clone is required.'
     commit=$(git -C "$repo" rev-parse refs/heads/main)
-    checkout_paths=(setup.sh linux/omarchy/{LICENSE.omarchy,README.md,overlay,restore.py,setup.sh,unpack-kit.py,wayvnc.sh,wayvnc-tailnet.service})
+    # Ship the complete committed Omarchy module, not a separate list of
+    # today's implementation files. New restore code and helpers travel together.
+    checkout_paths=(setup.sh linux/omarchy)
     [[ $(git -C "$repo" ls-tree -r "$commit" -- "${checkout_paths[@]}" | awk '$1 != "100644" && $1 != "100755" { print }') == '' ]] ||
       die 'The public portable subset must only contain regular files.'
     stage=$(mktemp -d "$(dirname -- "$dest")/.omarchy-backup.XXXXXXXX")
@@ -38,7 +40,12 @@ case "${1:-}" in
     git -C "$repo" bundle verify "$stage/dotfiles.git.bundle" >/dev/null 2>&1 ||
       die 'Could not verify the public Git bundle.'
     git -C "$repo" archive "$commit" -- "${checkout_paths[@]}" | tar -xf - -C "$stage/dotfiles"
-    [[ -f $stage/dotfiles/linux/omarchy/unpack-kit.py ]] || die 'The committed public recovery entry is missing.'
+    for item in setup.sh linux/omarchy/{setup.sh,restore.py,unpack-kit.py,cua-setup.py,cua.lua,wayvnc.sh,wayvnc-tailnet.service} \
+                linux/omarchy/fengdeck/{fengdeck.lua,geometry.lua,loader.lua} \
+                linux/omarchy/overlay/{hypr/v5.lua,omarchy/plugins/liufeng.layout/Layout.qml}; do
+      [[ -s $stage/dotfiles/$item && ! -L $stage/dotfiles/$item ]] ||
+        die "The committed portable recovery is missing a runtime file: $item"
+    done
     printf '%s\n' "$commit" > "$stage/DOTFILES-COMMIT"
 
     shopt -s nullglob
