@@ -122,6 +122,22 @@ Plasma 只用于绕过 Hyprland 用户桌面故障；SDDM 自身的渲染器或�
 撤销只需移除上述 drop-in，原登录配置保留。若发现同名不同内容的 drop-in，
 或其他配置覆盖，脚本停止而不是覆盖。
 
+#### 不经登录界面，从 TTY 启动 Plasma
+
+Omarchy 4.6 改为 greetd 后也能用。按 `Ctrl+Alt+F3`（或换一个空闲的 F 键）进本机 TTY，
+用普通账号登录，然后运行：
+
+```bash
+bash ~/dotfiles/linux/omarchy/plasma-tty.sh
+```
+
+这会启动 Plasma Wayland。注销 Plasma 后回到 TTY。脚本不需要 sudo，不修改登录管理器，
+也不会强行关闭现有桌面。若同一账号的 Hyprland 仍在运行，先保存工作并注销它。
+如果 greetd 在故障后反复拉起桌面，可以在 TTY 手动运行 `sudo systemctl stop greetd.service`，
+但这会结束 greetd 管理的会话，未保存内容可能丢失。修完后可运行
+`sudo systemctl start greetd.service` 恢复；不需要禁用服务或改变开机设置。
+加 `--check` 只验证 Plasma 启动文件，不启动图形会话。Plasma 需要预先安装。
+
 ### 安卓远程桌面（可选）
 联网装好基础环境后运行 `bash dotfiles/setup.sh --platform omarchy --install-wayvnc`。
 电脑需要先加入自己的 Tailscale 网络；WayVNC 跟随图形桌面登录启动，注销后停止，只监听本机的 Tailscale IPv4 和 5900 端口。

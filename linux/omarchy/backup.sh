@@ -40,7 +40,7 @@ case "${1:-}" in
     git -C "$repo" bundle verify "$stage/dotfiles.git.bundle" >/dev/null 2>&1 ||
       die 'Could not verify the public Git bundle.'
     git -C "$repo" archive "$commit" -- "${checkout_paths[@]}" | tar -xf - -C "$stage/dotfiles"
-    for item in setup.sh linux/omarchy/{setup.sh,restore.py,unpack-kit.py,cua-setup.py,cua.lua,wayvnc.sh,wayvnc-tailnet.service,plasma-fallback.sh,sddm-desktop-choice.conf,plasma-personal.py} linux/desktop/kde/plasma6.kksrc \
+    for item in setup.sh linux/omarchy/{setup.sh,restore.py,unpack-kit.py,cua-setup.py,cua.lua,wayvnc.sh,wayvnc-tailnet.service,plasma-fallback.sh,plasma-tty.sh,sddm-desktop-choice.conf,plasma-personal.py} linux/desktop/kde/plasma6.kksrc \
                 linux/omarchy/fengdeck/{fengdeck.lua,geometry.lua,loader.lua} \
                 linux/omarchy/overlay/{hypr/v5.lua,omarchy/plugins/liufeng.layout/Layout.qml}; do
       [[ -s $stage/dotfiles/$item && ! -L $stage/dotfiles/$item ]] ||
