@@ -35,7 +35,7 @@ hl.window_rule({
 })
 """
 REPLACEMENTS = ("menu", "clock", "elsewhen", "weather", "agents", "bluetooth", "network", "audio", "monitor", "power")
-EXTENSIONS = ("clipboard", "emojis", "image-picker")
+EXTENSIONS = ("clipboard", "emojis")
 ASSETS = ("Country.mmdb", "geoip.dat", "geosite.dat")
 
 
@@ -100,8 +100,27 @@ hl.config({ general = { border_size = 3 } })
 """
 
 
+def stock_visual_shell(s):
+    """Keep the stock dock and picker; hide the dock without styling it."""
+    clones = {"liufeng.dock", "liufeng.nav-image-picker"}
+    if "plugins" in s:
+        s["plugins"] = [item for item in s["plugins"] if item["id"] not in clones]
+    if "disabledPlugins" in s:
+        s["disabledPlugins"] = [
+            name for name in s["disabledPlugins"]
+            if name not in ("omarchy.dock", "omarchy.image-picker")
+        ]
+    if "cloneSourceRestores" in s:
+        s["cloneSourceRestores"] = [name for name in s["cloneSourceRestores"] if name not in clones]
+    dock = s.setdefault("dock", {})
+    for key in ("background", "backdrop", "autohide"):
+        dock.pop(key, None)
+    dock["visibility"] = "off"
+    return s
+
+
 def desktop_style_shell(old):
-    s = json.loads(old)
+    s = stock_visual_shell(json.loads(old))
     found = False
     for items in s["bar"]["layout"].values():
         for item in items:

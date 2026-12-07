@@ -23,7 +23,7 @@ from pathlib import Path
 import json, os
 c=Path(os.environ['XDG_CONFIG_HOME'])
 d=Path(os.environ['XDG_DATA_HOME'])/'io.github.clash-verge-rev.clash-verge-rev'
-assert len(list((c/'omarchy/plugins').glob('*/manifest.json'))) == 16
+assert len(list((c/'omarchy/plugins').glob('*/manifest.json'))) == 15
 imports = (c/'omarchy/plugins/liufeng.nav-menu/Menu.qml').read_text()
 assert (c/'omarchy/plugins').as_uri() in imports and '@OMARCHY_PLUGIN_URL@' not in imports
 assert 'Control+space' in (c/'fcitx5/config').read_text()
@@ -36,7 +36,13 @@ assert all((c/'nvim/lua/liufeng'/name).is_file() for name in ('git-keys.lua', 'g
 look = (c/'hypr/looknfeel.lua').read_text()
 assert look.count('chatgpt-skip-window-animation') == 1
 assert 'border_size = 3' in look
-widgets = json.loads((c/'omarchy/shell.json').read_text())['bar']['layout']
+shell = json.loads((c/'omarchy/shell.json').read_text())
+assert shell['dock']['visibility'] == 'off'
+assert all(k not in shell['dock'] for k in ('background', 'backdrop', 'autohide'))
+assert 'omarchy.dock' not in shell.get('disabledPlugins', [])
+assert 'omarchy.image-picker' not in shell.get('disabledPlugins', [])
+assert not (c/'omarchy/plugins/liufeng.nav-image-picker').exists()
+widgets = shell['bar']['layout']
 assert sum(item['id']=='liufeng.nav-workspaces' for group in widgets.values() for item in group) == 1
 assert sum(item['id']=='liufeng.layout' for group in widgets.values() for item in group) == 1
 assert 'for (var slot = 1; slot <= root.slots; slot++)' in (c/'omarchy/plugins/liufeng.nav-workspaces/Workspaces.qml').read_text()
