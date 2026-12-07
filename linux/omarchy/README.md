@@ -69,8 +69,10 @@ Hyprland 插件必须匹配合成器 ABI；不同应用的后台输入支持不�
 - V5 的键位和 Master/Scrolling/Floating 逻辑是本次已用方案。只追加用户级 Lua；
   使用 Omarchy 4.5.0 的 14 个菜单克隆，合并现有 bar 配置，不覆盖其余设置。
   插件上游来自 [Omarchy v4.5.0](https://github.com/omacom/omarchy/tree/v4.5.0)，
-  保留 MIT 许可见 `LICENSE.omarchy`。Fcitx 只合并触发键。主题仅放置
-  theme-set 用户 hook；第一次可在用户会话里手动执行该 hook 恢复应用主题。
+  保留 MIT 许可见 `LICENSE.omarchy`。Fcitx 只合并触发键。
+- 外观只恢复通用设置：原生 Dock 默认关闭，主题切换时不强制 GTK 应用配色。
+  不备份或恢复当前主题名称、当前壁纸、生成的配色文件或本机 Omarchy 主题状态；
+  新安装沿用系统默认主题，已有系统保留自己的选择。
 - 如已有不同的同名 overlay，脚本拒绝覆盖；已改写的用户配置原件保存在
   `${XDG_STATE_HOME:-~/.local/state}/dotfiles/omarchy/`。恢复原件或移除添加的
   Lua 标记块可撤销。默认不 reload。
