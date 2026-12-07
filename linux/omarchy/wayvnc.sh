@@ -45,4 +45,5 @@ fi
 [[ $(grep -Ec '^[[:space:]]*enable_auth[[:space:]]*=' "$cfg/config") == 1 ]] || exit 1
 grep -Eq '^[[:space:]]*enable_auth[[:space:]]*=[[:space:]]*true[[:space:]]*$' "$cfg/config" || exit 1
 if grep -Eq '^[[:space:]]*(relax_encryption|allow_broken_crypto)[[:space:]]*=[[:space:]]*true[[:space:]]*$' "$cfg/config"; then exit 1; fi
-exec /usr/bin/wayvnc -C "$cfg/config" "$ip" 5900
+# Use the native Hyprland seat, not a CUA virtual seat, for cursor capture.
+exec /usr/bin/wayvnc --seat=Hyprland -C "$cfg/config" "$ip" 5900
