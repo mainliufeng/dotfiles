@@ -66,6 +66,13 @@ Hyprland 插件必须匹配合成器 ABI；不同应用的后台输入支持不�
 
 ## 桌面差异与继续恢复
 
+- 输入法保留 Omarchy 的 Fcitx5 和拼音配置：`Ctrl+Space` 是主开关；
+  在拼音模式单按左 `Shift` 暂时切到英文直输，再单按一次回到拼音。
+  全量恢复会自动应用这两项。Omarchy 4.6 上可以单独运行
+  `bash /path/to/dotfiles/setup.sh --platform omarchy --input-method-only`；
+  不跑旧版整机恢复、不装包。已登录时可执行 `fcitx5-remote --check -r` 重读配置，
+  或在下次登录时生效。
+
 - V5 的键位和 Master/Scrolling/Floating 逻辑是本次已用方案。只追加用户级 Lua；
   使用 Omarchy 4.5.0 的 14 个菜单克隆，合并现有 bar 配置，不覆盖其余设置。
   插件上游来自 [Omarchy v4.5.0](https://github.com/omacom/omarchy/tree/v4.5.0)，

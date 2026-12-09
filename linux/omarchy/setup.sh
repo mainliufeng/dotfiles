@@ -16,7 +16,7 @@ cleanup() {
   [[ -z $profile_tmp ]] || rm -rf -- "$profile_tmp"
 }
 trap cleanup EXIT
-bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=auto plasma=auto vnc=0
+bundle= data= bootstrap= profile= snapshot= proxy= dry=0 cua=auto plasma=auto vnc=0 input_method_only=0
 die() { printf 'Omarchy: %s\n' "$*" >&2; exit 1; }
 log() { printf 'Omarchy: %s\n' "$*"; }
 while (($#)); do
@@ -27,6 +27,7 @@ while (($#)); do
         --bundle) bundle=$2;; --clash-profile) profile=$2;; --clash-state) snapshot=$2;; --proxy-url) proxy=$2;;
       esac
       shift;;
+    --input-method-only) input_method_only=1;;
     --dry-run) dry=1;; --install-cua) cua=on;; --skip-cua) cua=off;; --install-plasma) plasma=on;; --skip-plasma) plasma=off;; --install-wayvnc) vnc=1;; *) die "unknown option: $1";;
   esac
   shift
@@ -35,6 +36,14 @@ done
 [[ $(id -u) != 0 ]] || die "Run as the target desktop user, not root."
 command -v pacman >/dev/null || die "Pacman is required."
 read -r _ omarchy_ver < <(pacman -Q omarchy) || die "An installed Omarchy is required."
+if ((input_method_only)); then
+  [[ -z $bundle && -z $profile && -z $snapshot && -z $proxy && $cua == auto && $plasma == auto && $vnc == 0 ]] ||
+    die "--input-method-only cannot be combined with full restore options."
+  pacman -Q fcitx5 >/dev/null || die "Enable Omarchy's input method before applying the shortcuts."
+  args=(--input-method-only)
+  ((!dry)) || args+=(--dry-run)
+  exec python3 "$here/restore.py" "${args[@]}"
+fi
 [[ $omarchy_ver == 4.5.0-* && $(uname -m) == x86_64 ]] || die "Overlays are qualified only for Omarchy 4.5.0 x86_64; review compatibility first."
 if [[ -n $proxy ]]; then
   [[ $proxy =~ ^http://(127\.0\.0\.1|localhost):[0-9]{1,5}/?$ ]] || die "Proxy must be an HTTP endpoint on loopback."

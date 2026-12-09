@@ -165,7 +165,7 @@ def plan_desktop_style(plan):
 
 
 def merge_hotkeys(old):
-    edits = {"[Hotkey/TriggerKeys]": ["0=Control+space"], "[Hotkey/AltTriggerKeys]": []}
+    edits = {"[Hotkey/TriggerKeys]": ["0=Control+space"], "[Hotkey/AltTriggerKeys]": ["0=Shift_L"]}
     pattern = re.compile(r"(?m)^\[Hotkey/(?:Alt)?TriggerKeys\][ \t]*\n(?:(?!^[ \t]*\[)[^\n]*\n?)*")
     found = set()
 
@@ -179,6 +179,13 @@ def merge_hotkeys(old):
         if section not in found:
             text = text.rstrip() + "\n\n" + "\n".join([section, *edits[section]]) + "\n"
     return text
+
+
+def plan_input_method(plan):
+    fcitx = cfg / "fcitx5/config"
+    raw = read_regular(fcitx).decode() if fcitx.exists() else ""
+    mode = fcitx.stat().st_mode & 0o777 if fcitx.exists() else 0o644
+    plan[fcitx] = (merge_hotkeys(raw).encode(), mode)
 
 
 def plan_clash(args, plan):
@@ -305,10 +312,15 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--fengdeck-only", action="store_true")
     parser.add_argument("--desktop-style-only", action="store_true")
+    parser.add_argument("--input-method-only", action="store_true")
     for option in ("--clash-profile", "--clash-state", "--clash-data"):
         parser.add_argument(option, type=Path)
     args = parser.parse_args()
     plan = OrderedDict()
+    if args.input_method_only:
+        plan_input_method(plan)
+        apply_plan(plan, args.dry_run)
+        return
     if args.fengdeck_only:
         plan_fengdeck(plan)
         apply_plan(plan, args.dry_run)
@@ -355,9 +367,7 @@ def main():
     if not zshrc.exists() and not zshrc.is_symlink():
         # Do not replace a pre-existing config (including an old dotfiles link).
         plan[zshrc] = (b'[[ ! -r "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/omarchy.zsh" ]] || source "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/omarchy.zsh"\n', 0o600)
-    fcitx = cfg / "fcitx5/config"
-    raw = read_regular(fcitx).decode() if fcitx.exists() else ""
-    plan[fcitx] = (merge_hotkeys(raw).encode(), 0o644)
+    plan_input_method(plan)
     plan_fengdeck(plan, config_edits[hypr][0])
     plan_desktop_style(plan)
     apply_plan(plan, args.dry_run)

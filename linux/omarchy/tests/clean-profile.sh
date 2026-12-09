@@ -26,7 +26,9 @@ d=Path(os.environ['XDG_DATA_HOME'])/'io.github.clash-verge-rev.clash-verge-rev'
 assert len(list((c/'omarchy/plugins').glob('*/manifest.json'))) == 15
 imports = (c/'omarchy/plugins/liufeng.nav-menu/Menu.qml').read_text()
 assert (c/'omarchy/plugins').as_uri() in imports and '@OMARCHY_PLUGIN_URL@' not in imports
-assert 'Control+space' in (c/'fcitx5/config').read_text()
+ime = (c/'fcitx5/config').read_text()
+assert '[Hotkey/TriggerKeys]\n0=Control+space\n' in ime
+assert '[Hotkey/AltTriggerKeys]\n0=Shift_L\n' in ime
 assert 'shell=/usr/bin/zsh' in (c/'foot/foot.ini').read_text()
 assert 'zsh/omarchy.zsh' in (Path.home()/'.zshrc').read_text()
 assert (c/'zsh/zoxide-history.zsh').is_file()

@@ -24,6 +24,7 @@ Options:
   --install-plasma       Install Plasma and the SDDM session picker (Omarchy)
   --skip-plasma          Skip the Plasma fallback in the online phase (Omarchy)
   --install-wayvnc       Restore Tailscale-only WayVNC (Omarchy)
+  --input-method-only    Apply only the Fcitx5 shortcuts (Omarchy)
   --common-only          Set up only common modules
   --platform-only        Set up only platform modules
   --platform linux|macos|omarchy Override platform detection
@@ -50,7 +51,7 @@ while [[ $# -gt 0 ]]; do
       OMARCHY_ARGS+=("$1" "$2")
       shift 2
       ;;
-    --install-cua|--skip-cua|--install-plasma|--skip-plasma|--install-wayvnc)
+    --install-cua|--skip-cua|--install-plasma|--skip-plasma|--install-wayvnc|--input-method-only)
       OMARCHY_ARGS+=("$1")
       shift
       ;;
